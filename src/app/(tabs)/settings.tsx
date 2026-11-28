@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KitchenListGroup } from '@/components/kitchen/kitchen-list-group';
@@ -14,7 +15,9 @@ import { Text } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
 import { ScreenPadding, TabBarHeight } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { openPaywall, usePremium } from '@/lib/access';
+import { notificationsApi, openPaywall, useNotificationPrefs, usePremium } from '@/lib/access';
+import { track } from '@/lib/analytics';
+import { registerPush } from '@/lib/push';
 import { ALLERGY, DIET, HOUSEHOLD, labelOf } from '@/lib/profile';
 import { useMe } from '@/lib/queries';
 import { useAppearance, type Appearance } from '@/store/appearance';
@@ -36,6 +39,26 @@ export default function SettingsScreen() {
   const [guide, setGuide] = useState(false);
   const { appearance, setAppearance } = useAppearance();
   const { config, on, premium } = usePremium();
+  const client = useQueryClient();
+  const reminders = useNotificationPrefs().data;
+  const notificationTexts = config.billing.notifications;
+  // Reminders and offers as notifications. Turning them on asks the system too, the first time.
+  const setReminders = async (wanted: boolean) => {
+    client.setQueryData(['notification-prefs'], { push: reminders?.push ?? false, offers: wanted });
+    try {
+      const reachable = wanted ? await registerPush(true) : true;
+      client.setQueryData(['notification-prefs'], await notificationsApi.set(wanted));
+      track(wanted ? 'notifications_allowed' : 'notifications_declined', { how: 'settings' });
+      if (!reachable) {
+        Alert.alert('Bildirimler telefonda kapalı', 'Açmak için telefonunun Ayarlar’ında Tarif Defteri’nin bildirimlerine izin verebilirsin.', [
+          { text: 'Şimdi değil', style: 'cancel' },
+          { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
+        ]);
+      }
+    } catch {
+      client.invalidateQueries({ queryKey: ['notification-prefs'] });
+    }
+  };
   const p = me?.profile;
   const guest = me?.guest ?? true;
   const name = me?.name || (guest ? 'Misafir' : 'Üye');
@@ -115,6 +138,20 @@ export default function SettingsScreen() {
             <SegmentedControl<Appearance> label="Görünüm" segments={APPEARANCE} value={appearance} onChange={setAppearance} />
           </View>
         </ListGroup>
+
+        {/* Only where the server knows the choice: an older server has nothing to switch. */}
+        {reminders && Platform.OS !== 'web' ? (
+          <ListGroup title="Bildirimler">
+            <ListRow
+              first
+              icon="notifications-outline"
+              title={notificationTexts.offers_label}
+              subtitle={notificationTexts.offers_hint}
+              subtitleLines={3}
+              trailing={<Switch value={reminders.offers === true} onValueChange={setReminders} accessibilityLabel={notificationTexts.offers_label} />}
+            />
+          </ListGroup>
+        ) : null}
 
         <ListGroup title="Uygulama">
           <ListRow first icon="map-outline" title="Uygulamayı tanı" subtitle="Özelliklerin kısa tanıtımı" onPress={() => router.push('/tour')} />

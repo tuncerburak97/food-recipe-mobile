@@ -19,6 +19,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useHomeNudges } from '@/hooks/use-home-nudges';
 import { useAppConfig, welcomeIsQueued } from '@/lib/access';
 import { describeError } from '@/lib/api';
 import { useCategories, useCreators, useFeed, useGenerations, useMe } from '@/lib/queries';
@@ -45,6 +46,8 @@ export default function HomeScreen() {
   // The welcome is shown once. Right after onboarding it follows the paywall by itself; this is
   // for somebody who has not seen it by the next time Home opens.
   const welcomeOn = useAppConfig().billing.onboarding.welcome.enabled;
+  // The offer to a regular and "turn notifications on" open from here, when the server says so.
+  useHomeNudges();
   useEffect(() => {
     if (!welcomeOn || welcomeIsQueued()) return;
     tourStorage

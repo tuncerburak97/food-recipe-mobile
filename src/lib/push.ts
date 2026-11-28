@@ -3,13 +3,18 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { openOffer, openPaywall, type Access } from '@/lib/access';
 import { notifications, prepareAlarms } from '@/lib/alarm';
+import { track } from '@/lib/analytics';
 import { api } from '@/lib/api';
 import { queryClient } from '@/lib/queries';
 
 // Push notifications: the server says "Tarif defterine eklendi" when a background job (a reel shared
 // from Instagram, an AI recipe) finishes while the app is closed. In the app the same news shows as
 // a toast (GenerationWatcher), so the system banner stays hidden there (see prepareAlarms).
+//
+// The server also reminds people who have not opened the app for a while ("type": "reminder").
+// Tapping one opens the app, and the offer sheet or the paywall when the reminder says so.
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
 let sent: string | null = null;
@@ -37,9 +42,18 @@ export async function registerPush(ask: boolean): Promise<boolean> {
   }
 }
 
-type JobData = { type?: string; entry_id?: number | string };
+type JobData = { type?: string; entry_id?: number | string; step?: string; open?: string };
 
 function openFromNotification(data: JobData | undefined) {
+  if (data?.type === 'reminder') {
+    track('notification_opened', { step: data.step ?? '', open: data.open ?? '' });
+    // Not for somebody who already has Premium; when that is not known yet, the sheet finds out.
+    const premium = queryClient.getQueryData<Access>(['access'])?.premium;
+    if (premium || (data.open !== 'offer' && data.open !== 'paywall')) return;
+    // After the app's first screen is up (a tap that started the app).
+    setTimeout(() => (data.open === 'offer' ? openOffer('offer') : openPaywall('home')), 700);
+    return;
+  }
   if (data?.type !== 'job') return;
   queryClient.invalidateQueries({ queryKey: ['generations'] });
   queryClient.invalidateQueries({ queryKey: ['recipes'] });

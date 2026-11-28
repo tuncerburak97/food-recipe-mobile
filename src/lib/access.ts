@@ -13,8 +13,11 @@ import { useSession } from '@/store/session';
 export type LimitKey = 'recipe_view' | 'import' | 'ai_recipe' | 'ai_chat' | 'voice_recipe' | 'adapt';
 /** The allowance a limit counts in: a day's (starts again at midnight) or the total one (never does). */
 export type LimitPeriod = 'day' | 'total';
-/** Why the paywall opened: a limit ("<key>_total" when the total ran out), or a place in the app. */
-export type Placement = LimitKey | `${LimitKey}_total` | 'settings' | 'home' | 'onboarding';
+/**
+ * Why the paywall opened: a limit ("<key>_total" when the total ran out), or a place in the app.
+ * "moment" and "offer" are the offer sheet's (see openOffer).
+ */
+export type Placement = LimitKey | `${LimitKey}_total` | 'settings' | 'home' | 'onboarding' | 'moment' | 'offer';
 
 /** The paywall's header for one reason it opened; icon and eyebrow say what the user was doing. */
 export interface PlacementText {
@@ -58,8 +61,21 @@ export interface PaywallTexts {
   later_cta: string;
   /** Placements whose paywall has no close button: the only way out is `free_cta`. */
   hard: string[];
+  /** The offer sheet's way to the whole paywall. */
+  plans_cta: string;
   footnote: string;
   placements: Partial<Record<string, PlacementText>>;
+}
+
+/** The sheet that asks for notifications before the system does, and the switch in the settings. */
+export interface NotificationTexts {
+  title: string;
+  text: string;
+  points: string[];
+  cta: string;
+  later: string;
+  offers_label: string;
+  offers_hint: string;
 }
 
 /** One page of the welcome: an illustration, a short text and, when given, numbered steps. */
@@ -113,7 +129,10 @@ export interface BillingConfig {
     home_banner_after_days: number;
     home_banner_title: string;
     home_banner_text: string;
+    /** Offer turning notifications on once the book holds this many recipes; 0 never. */
+    ask_notifications_after_recipes: number;
   };
+  notifications: NotificationTexts;
   onboarding: { demo: DemoTexts; welcome: WelcomeTexts };
   account: { title: string; subtitle: string; reasons: string[]; sharing_needs_sign_in: boolean };
   legal: { terms_url: string; privacy_url: string };
@@ -165,6 +184,11 @@ export interface Access {
   resets_at: string;
   /** Guests: the daily limits after signing in. */
   sign_in_limits?: Partial<Record<LimitKey, number>>;
+  /**
+   * Set when the server finds it is time to offer Premium to this user (somebody who became a
+   * regular): the offer sheet's placement and its header, with the user's own numbers in it.
+   */
+  moment?: PlacementText & { placement: string };
   synced?: boolean;
 }
 
@@ -211,10 +235,28 @@ export const FALLBACK_CONFIG: AppConfig = {
       free_cta: 'Ücretsiz devam et',
       later_cta: 'Şimdilik kalsın',
       hard: [],
+      plans_cta: 'Tüm planları gör',
       footnote: '',
       placements: {},
     },
-    nudges: { usage_meter_below: 0, sign_in_after_saves: 0, paywall_after_onboarding: false, home_banner_after_days: 0, home_banner_title: '', home_banner_text: '' },
+    nudges: {
+      usage_meter_below: 0,
+      sign_in_after_saves: 0,
+      paywall_after_onboarding: false,
+      home_banner_after_days: 0,
+      home_banner_title: '',
+      home_banner_text: '',
+      ask_notifications_after_recipes: 0,
+    },
+    notifications: {
+      title: 'Tarifin hazır olunca haber verelim',
+      text: 'Bildirimleri aç; videodan çevirdiğin tarif hazır olduğunda ve pişirirken süre dolduğunda haberin olsun.',
+      points: [],
+      cta: 'Bildirimleri aç',
+      later: 'Şimdi değil',
+      offers_label: 'Hatırlatmalar ve teklifler',
+      offers_hint: 'Arada bir tarif fikri ve sana özel teklifler.',
+    },
     onboarding: {
       demo: {
         enabled: true,
@@ -291,6 +333,7 @@ export const accessApi = {
           placements: b.paywall?.placements ?? {},
         },
         nudges: { ...FALLBACK_CONFIG.billing.nudges, ...b.nudges },
+        notifications: { ...FALLBACK_CONFIG.billing.notifications, ...b.notifications, points: b.notifications?.points ?? [] },
         onboarding: {
           demo: { ...FALLBACK_CONFIG.billing.onboarding.demo, ...b.onboarding?.demo, samples: b.onboarding?.demo?.samples ?? [] },
           // A server from before the welcome, or one that sent no pages: the app's own.
@@ -313,6 +356,25 @@ export const accessApi = {
     return request<Access>('/api/v1/me/subscription/sync', { method: 'POST' }, 20_000);
   },
 };
+
+/** "{days} gün ücretsiz" with { days: 7 }: the server's texts with the store's numbers in them. */
+export const fillText = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
+
+/** After a purchase the server may need a moment to hear from the store: ask a few times. */
+export async function syncUntilPremium(): Promise<Access | null> {
+  let last: Access | null = null;
+  for (const wait of [0, 1200, 2500, 4000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      last = await accessApi.sync();
+      if (last.premium) return last;
+    } catch {
+      // Try again; the purchase itself is safe at the store.
+    }
+  }
+  return last;
+}
 
 /** The server's settings for Premium and accounts. Falls back to "nothing sold" until it is known. */
 export function useAppConfig(): AppConfig {
@@ -393,6 +455,12 @@ export function welcomeIsQueued() {
 }
 
 let lastPaywallAt = 0;
+let lastSheetAt = 0;
+
+/** Milliseconds since the paywall, the offer or the sign-in sheet last opened: prompts keep apart. */
+export function sinceLastSheet(): number {
+  return Date.now() - lastSheetAt;
+}
 
 /**
  * Opens the paywall. placement decides its header: the limit that was reached (pass its details,
@@ -402,7 +470,7 @@ let lastPaywallAt = 0;
 export function openPaywall(placement: Placement, details?: LimitDetails | null) {
   const now = Date.now();
   if (now - lastPaywallAt < 1200) return;
-  lastPaywallAt = now;
+  lastPaywallAt = lastSheetAt = now;
   router.push({
     pathname: '/paywall',
     params: {
@@ -412,8 +480,53 @@ export function openPaywall(placement: Placement, details?: LimitDetails | null)
   });
 }
 
+/**
+ * Opens the offer sheet: the small one that buys the highlighted plan with one tap. "moment" is
+ * for somebody who became a regular (the server says when, with the header to show: pass it),
+ * "offer" for somebody a reminder brought back.
+ */
+export function openOffer(placement: 'moment' | 'offer', head?: PlacementText) {
+  const now = Date.now();
+  if (now - lastPaywallAt < 1200) return;
+  lastPaywallAt = lastSheetAt = now;
+  router.push({
+    pathname: '/offer',
+    params: { placement, ...(head ? { title: head.title, subtitle: head.subtitle, eyebrow: head.eyebrow ?? '', icon: head.icon ?? '' } : {}) },
+  });
+}
+
+/** What the user decided about reminders and offers as notifications. */
+export interface NotificationPrefs {
+  /** null: not asked yet. */
+  offers: boolean | null;
+  /** A device of the user can be reached. */
+  push: boolean;
+}
+
+export const notificationsApi = {
+  get() {
+    return request<NotificationPrefs>('/api/v1/me/notifications', { method: 'GET' }, 15_000);
+  },
+  set(offers: boolean) {
+    return request<NotificationPrefs>('/api/v1/me/notifications', { method: 'PUT', body: JSON.stringify({ offers }) }, 15_000);
+  },
+};
+
+/** The user's choice about reminders and offers; unknown (undefined data) on a server from before it. */
+export function useNotificationPrefs() {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: ['notification-prefs'],
+    queryFn: notificationsApi.get,
+    enabled: status === 'ready',
+    staleTime: 60_000,
+    retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+  });
+}
+
 /** Opens the sign-in sheet; reason picks its headline ("share", "limit", "save"). */
 export function openSignIn(reason?: 'share' | 'limit' | 'save' | 'purchase') {
+  lastSheetAt = Date.now();
   router.push({ pathname: '/sign-in', params: reason ? { reason } : {} });
 }
 
