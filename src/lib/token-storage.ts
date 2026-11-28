@@ -35,3 +35,5 @@ export const shareGuideHomeStorage = secureValue('share-guide.home.v1');
 export const shareGuideSharedStorage = secureValue('share-guide.shared.v1');
 /** "1" once a guest was offered to sign in after saving recipes (offered once). */
 export const signInNudgeStorage = secureValue('nudge.sign-in.v1');
+/** How often and when "turn notifications on" was offered: "<times>:<ms timestamp>". */
+export const notificationsAskStorage = secureValue('nudge.notifications.v1');

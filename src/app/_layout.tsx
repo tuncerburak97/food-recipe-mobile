@@ -138,6 +138,8 @@ function RootStack() {
           <Stack.Screen name="paywall" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: colors.surface } }} />
           <Stack.Screen name="shared/[token]" options={{ presentation: 'modal', contentStyle: { backgroundColor: colors.surface } }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
+          <Stack.Screen name="offer" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
+          <Stack.Screen name="notifications-ask" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'onboarding'}>
           <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

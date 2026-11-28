@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useDebounced } from '@/hooks/use-debounced';
+import { request } from '@/lib/api';
 import { mixpanelIdentify, mixpanelProfile, mixpanelReset, mixpanelTrack, type Properties } from '@/lib/mixpanel';
 import type { AppUser, RecipeEntry } from '@/lib/types';
 
@@ -37,11 +38,38 @@ type AnalyticsEvent =
   | 'purchase_cancelled'
   | 'purchase_failed'
   | 'purchases_restored'
+  | 'offer_viewed'
+  | 'offer_dismissed'
+  | 'notifications_prompted'
+  | 'notifications_allowed'
+  | 'notifications_declined'
+  | 'notification_opened'
   | 'recipe_shared'
   | 'shared_recipe_saved';
 
+/**
+ * The events the server keeps as well, with the property that says what each was about: what
+ * somebody was shown on the way to Premium and how they left it. The admin panel shows them per
+ * person, next to what the server knows itself (limits, subscriptions).
+ */
+const SERVER_EVENTS: Partial<Record<AnalyticsEvent, string>> = {
+  paywall_viewed: 'placement',
+  paywall_dismissed: 'placement',
+  purchase_started: 'plan',
+  purchase_cancelled: 'plan',
+  purchase_failed: 'plan',
+  offer_viewed: 'placement',
+  offer_dismissed: 'placement',
+  notification_opened: 'step',
+};
+
 export function track(event: AnalyticsEvent, properties?: Properties) {
   mixpanelTrack(event, properties);
+  const about = SERVER_EVENTS[event];
+  if (about) {
+    // Best effort: a server from before this, or no network, loses nothing the app needs.
+    request('/api/v1/me/events', { method: 'POST', body: JSON.stringify({ kind: event, detail: String(properties?.[about] ?? '') }) }, 10_000).catch(() => {});
+  }
 }
 
 /**

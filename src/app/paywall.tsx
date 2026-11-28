@@ -13,7 +13,7 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { accessApi, openSignIn, placementText, usePremium, type Access, type PaywallTexts } from '@/lib/access';
+import { fillText, openSignIn, placementText, syncUntilPremium, usePremium, type Access, type PaywallTexts } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { upperTr } from '@/lib/format';
 import { buy, ensurePurchases, loadStorePlans, purchasesBlocked, restore, type StorePlan } from '@/lib/purchases';
@@ -23,22 +23,7 @@ import { showToast } from '@/store/toast';
 /** A plan card's height, for the placeholders shown while the store's prices load. */
 const PLAN_HEIGHT = 122;
 
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
-
-/** After a purchase the server may need a moment to hear from the store: ask a few times. */
-async function syncUntilPremium(): Promise<Access | null> {
-  let last: Access | null = null;
-  for (const wait of [0, 1200, 2500, 4000]) {
-    if (wait) await new Promise((r) => setTimeout(r, wait));
-    try {
-      last = await accessApi.sync();
-      if (last.premium) return last;
-    } catch {
-      // Try again; the purchase itself is safe at the store.
-    }
-  }
-  return last;
-}
+const fill = fillText;
 
 /**
  * The plan that is cheapest per month and how much it saves over the dearest, from the store's
