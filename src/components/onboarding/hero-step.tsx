@@ -91,7 +91,7 @@ export function HeroStep({ onStart }: { onStart: () => void }) {
       {/* A modal, not a route: while onboarding the app's other screens are not reachable. Signing in
           to an account that already answered the questions opens the app right away. */}
       <Modal visible={signIn} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSignIn(false)}>
-        <SignInPanel reason="returning" onClose={() => setSignIn(false)} />
+        <SignInPanel reason="returning" fill onClose={() => setSignIn(false)} />
       </Modal>
     </View>
   );
