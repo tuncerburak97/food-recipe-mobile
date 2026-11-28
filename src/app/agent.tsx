@@ -24,31 +24,17 @@ import { openScreen, useAgentChat } from '@/hooks/use-agent-chat';
 import { useAssistantExamples } from '@/hooks/use-assistant-examples';
 import { useDictation, useDictationRecorder, type DictationRecorder } from '@/hooks/use-dictation';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { type GuideKind } from '@/lib/agent/capabilities';
-import type { AgentAction, AssistantTurn, UserTurn } from '@/lib/agent/types';
+import type { AssistantTurn, UserTurn } from '@/lib/agent/types';
 import { pantryItems, usePantry } from '@/lib/kitchen';
-
-const ACTION_LABELS: Record<AgentAction['screen'], string> = {
-  recipe: 'Tarifi aç',
-  cook: 'Pişirmeye başla',
-  creator: 'Hesabı aç',
-  pantry: 'Dolabımı aç',
-  shopping: 'Alışveriş listesini aç',
-  chef: 'Yapay Zeka Şefi’ne tarif yazdır',
-  my_recipes: 'Tariflerimi aç',
-  journal: 'Pişirdiklerimi aç',
-  voice_recipe: 'Sesle tarif anlat',
-  add: 'Tarif ekle',
-  inbox: 'Bildirimleri aç',
-  settings: 'Profili aç',
-  search: 'Aramayı aç',
-};
 
 function UserMessage({ turn }: { turn: UserTurn }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <Animated.View entering={FadeInUp.duration(200)} style={styles.userRow}>
-      <View style={[styles.userBubble, { backgroundColor: colors.ink }]} accessible accessibilityLabel={`Sen: ${turn.text}`}>
+      <View style={[styles.userBubble, { backgroundColor: colors.ink }]} accessible accessibilityLabel={s.agent.you(turn.text)}>
         {turn.voice ? <Icon name="mic" size={13} color={colors.onInk} style={styles.voiceMark} /> : null}
         <Text variant="body" tint={colors.onInk} style={styles.shrink}>
           {turn.text}
@@ -60,6 +46,7 @@ function UserMessage({ turn }: { turn: UserTurn }) {
 
 function AssistantMessage({ turn, latest, onRetry, onAsk }: { turn: AssistantTurn; latest: boolean; onRetry: () => void; onAsk: (q: string) => void }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const searchedNothing = !turn.streaming && !turn.error && turn.steps.length > 0 && turn.blocks.length === 0;
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.assistantRow}>
@@ -71,10 +58,10 @@ function AssistantMessage({ turn, latest, onRetry, onAsk }: { turn: AssistantTur
           <ResultBlock key={b.id} block={b} />
         ))}
         {turn.action && !turn.streaming ? (
-          <Chip label={ACTION_LABELS[turn.action.screen]} icon="open-outline" kind="button" onPress={() => openScreen(turn.action!)} style={styles.chip} />
+          <Chip label={s.agent.open[turn.action.screen]} icon="open-outline" kind="button" onPress={() => openScreen(turn.action!)} style={styles.chip} />
         ) : null}
         {latest && searchedNothing && !turn.action ? (
-          <Chip label="Yapay Zeka Şefi’ne tarif yaptır" icon="sparkles-outline" kind="button" onPress={() => router.push('/chef')} style={styles.chip} />
+          <Chip label={s.agent.haveChefWrite} icon="sparkles-outline" kind="button" onPress={() => router.push('/chef')} style={styles.chip} />
         ) : null}
         {latest && !turn.streaming && turn.suggestions?.length ? (
           <View style={styles.suggestions}>
@@ -88,7 +75,7 @@ function AssistantMessage({ turn, latest, onRetry, onAsk }: { turn: AssistantTur
             <Text variant="callout" color="danger">
               {turn.error.message}
             </Text>
-            {latest ? <Button title="Tekrar dene" variant="secondary" size="md" icon="refresh" onPress={onRetry} style={styles.retry} /> : null}
+            {latest ? <Button title={s.common.actions.retry} variant="secondary" size="md" icon="refresh" onPress={onRetry} style={styles.retry} /> : null}
           </View>
         ) : null}
       </View>
@@ -99,17 +86,18 @@ function AssistantMessage({ turn, latest, onRetry, onAsk }: { turn: AssistantTur
 function Intro({ onPick, onAsk, disabled, compact }: { onPick: (kind: GuideKind) => void; onAsk: (q: string) => void; disabled: boolean; compact: boolean }) {
   // One question per capability, with real data (a real account, the most used ingredient...).
   const examples = useAssistantExamples();
+  const t = useStrings().agent.intro;
   // While typing the keyboard takes half the screen: one row of shortcuts and a few examples fit
   // above it, the grid of tiles would be cut in half.
   if (compact) {
     return (
       <View style={styles.intro}>
         <Text variant="overline" color="textTertiary">
-          BİR İŞ SEÇ
+          {t.pickJob}
         </Text>
         <CapabilityStrip onPick={onPick} />
         <Text variant="overline" color="textTertiary">
-          YA DA ŞÖYLE SOR
+          {t.orAsk}
         </Text>
         <View style={styles.starters}>
           {examples.slice(0, 6).map((e) => (
@@ -124,15 +112,15 @@ function Intro({ onPick, onAsk, disabled, compact }: { onPick: (kind: GuideKind)
       <View style={styles.introHead}>
         <ChefAvatar size={36} ring />
         <View style={styles.flex}>
-          <Text variant="title3">Ne pişirelim?</Text>
+          <Text variant="title3">{t.title}</Text>
           <Text variant="footnote" color="textSecondary">
-            Bir iş seç ya da aşağıya yaz, söyle.
+            {t.hint}
           </Text>
         </View>
       </View>
       <CapabilityGrid onPick={onPick} />
       <Text variant="overline" color="textTertiary">
-        ŞÖYLE DE SORABİLİRSİN
+        {t.alsoAsk}
       </Text>
       <View style={styles.starters}>
         {examples.slice(0, 6).map((e) => (
@@ -157,6 +145,7 @@ function RecorderBridge({ attach }: { attach: (r: DictationRecorder | null) => v
 export default function AgentScreen() {
   const params = useLocalSearchParams<{ voice?: string; q?: string; focus?: string; guide?: string }>();
   const { colors } = useTheme();
+  const s = useStrings();
   const insets = useSafeAreaInsets();
   const keyboardUp = useKeyboardVisible();
   const { turns, busy, send, retry, stop, clear, guide, dismissGuide } = useAgentChat();
@@ -198,10 +187,10 @@ export default function AgentScreen() {
       atEnd.current = true;
       setTools(false);
       Keyboard.dismiss(); // the question card needs the room
-      if (kind === 'pantry' && pantryCount > 0) ask('Dolabımla ne pişirebilirim?');
+      if (kind === 'pantry' && pantryCount > 0) ask(s.agent.guide.pantry.askFull);
       else guide(kind);
     },
-    [ask, guide, pantryCount],
+    [ask, guide, pantryCount, s],
   );
 
   // Opened from Home or Search with a question, a tile, the ask box or the mic: that starts a new
@@ -233,9 +222,9 @@ export default function AgentScreen() {
       {dictation.mode === 'record' ? <RecorderBridge attach={dictation.attachRecorder} /> : null}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <ScreenHeader
-          title="Yapay Zeka Şefi"
+          title={s.agent.title}
           tone="muted"
-          right={turns.length > 0 ? <IconButton icon="create-outline" label="Yeni sohbet" tone="muted" onPress={clear} /> : undefined}
+          right={turns.length > 0 ? <IconButton icon="create-outline" label={s.agent.newChat} tone="muted" onPress={clear} /> : undefined}
         />
       </View>
 
@@ -274,7 +263,7 @@ export default function AgentScreen() {
           {turns.length > 0 && dictation.phase === 'idle' ? (
             <IconButton
               icon={tools ? 'close' : 'apps-outline'}
-              label={tools ? 'Kısayolları kapat' : 'Neler yapabilirim'}
+              label={tools ? s.agent.shortcutsClose : s.agent.shortcutsOpen}
               tone="muted"
               size={44}
               onPress={() => setTools((v) => !v)}

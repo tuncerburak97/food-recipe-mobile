@@ -2,12 +2,20 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { AudioSource } from 'expo-audio';
 import { Platform } from 'react-native';
 
+import { lower, strings } from '@/i18n';
 import { ApiError, authHeaders, request } from '@/lib/api';
 import { appendFile } from '@/lib/transcribe';
 import type { ApiErrorBody } from '@/lib/types';
 
-/** Quick answers to "Kim anlatıyor?". */
-export const TELLERS = ['Annem', 'Anneannem', 'Babaannem', 'Ben'] as const;
+/**
+ * The teller is the user themselves: the "Ben" / "Me" quick answer. The teller is stored as it was
+ * picked, so a recipe told in one language still reads right when the app is in the other.
+ */
+export function isSelfTeller(teller?: string | null): boolean {
+  const t = teller?.trim();
+  if (!t) return false;
+  return lower(t, 'tr') === 'ben' || lower(t, 'en') === 'me';
+}
 
 /** Shorter recordings rarely hold a whole recipe. */
 export const MIN_RECORDING_SEC = 8;
@@ -92,25 +100,27 @@ export function setVoiceJob(client: QueryClient, job: VoiceJob) {
 export async function voiceAudioSource(url: string): Promise<{ source: AudioSource; release?: () => void }> {
   if (Platform.OS !== 'web') return { source: { uri: url, headers: authHeaders() } };
   const res = await fetch(url, { headers: authHeaders() });
-  if (!res.ok) throw new ApiError('VOICE_NOT_FOUND', 'Kayıt yüklenemedi', res.status);
+  if (!res.ok) throw new ApiError('VOICE_NOT_FOUND', strings().voiceRecipe.card.loadFailed, res.status);
   const blobUrl = URL.createObjectURL(await res.blob());
   return { source: { uri: blobUrl }, release: () => URL.revokeObjectURL(blobUrl) };
 }
 
 /** Title of the voice memo: "Annem anlatıyor". */
 export function tellerTitle(teller?: string | null): string {
+  const card = strings().voiceRecipe.card;
   const t = teller?.trim();
-  if (!t) return 'Tarifin ses kaydı';
-  if (t.toLocaleLowerCase('tr-TR') === 'ben') return 'Kendi sesinden';
-  return `${t} anlatıyor`;
+  if (!t) return card.untold;
+  if (isSelfTeller(t)) return card.self;
+  return card.toldBy(t);
 }
 
 /** 192 -> "3 dk 12 sn", a recording's length in words. */
 export function lengthLabel(sec: number): string {
+  const f = strings().common.format;
   const s = Math.max(1, Math.round(sec));
   const m = Math.floor(s / 60);
-  if (m === 0) return `${s} sn`;
-  return s % 60 ? `${m} dk ${s % 60} sn` : `${m} dk`;
+  if (m === 0) return f.seconds(String(s));
+  return s % 60 ? `${f.minutes(m)} ${f.seconds(String(s % 60))}` : f.minutes(m);
 }
 
 /** Reduces loudness samples to `steps` values, keeping the loudest of each stretch. */
@@ -132,25 +142,26 @@ export function levelOf(db: number | undefined): number {
   return Math.min(1, Math.max(0, (db + 50) / 44));
 }
 
-/** Turkish text for a failed upload or job. */
+/** Text, in the app's language, for a failed upload or job. */
 export function voiceErrorText(err: unknown): { title: string; message: string } {
+  const t = strings().voiceRecipe.errors;
   const code = err instanceof ApiError ? err.code : 'UNKNOWN';
   switch (code) {
     case 'NETWORK_ERROR':
-      return { title: 'İnternet bağlantısı yok', message: 'Kaydın telefonunda duruyor. Bağlantın gelince tekrar dene.' };
+      return t.offline;
     case 'TIMEOUT':
-      return { title: 'Kayıt gönderilemedi', message: 'Gönderim çok uzun sürdü. Kaydın telefonunda duruyor, tekrar dene.' };
+      return t.timeout;
     case 'STT_NOT_CONFIGURED':
     case 'RECIPE_AGENT_NOT_CONFIGURED':
-      return { title: 'Sesli tarif şu an kapalı', message: 'Kaydın telefonunda duruyor. Birazdan tekrar dener misin?' };
+      return t.off;
     case 'AUDIO_TOO_LARGE':
-      return { title: 'Kayıt çok uzun', message: 'Daha kısa bir kayıtla tekrar dener misin?' };
+      return t.tooLarge;
     case 'UNSUPPORTED_AUDIO':
-      return { title: 'Kayıt okunamadı', message: 'Bu ses biçimi desteklenmiyor. Yeniden kaydetmeyi dener misin?' };
+      return t.unsupported;
     case 'AUTH_REQUIRED':
     case 'INVALID_TOKEN':
-      return { title: 'Oturum bulunamadı', message: 'Uygulamayı kapatıp açtıktan sonra tekrar dene.' };
+      return t.session;
     default:
-      return { title: 'Bir sorun oldu', message: 'Kaydın telefonunda duruyor. Tekrar dener misin?' };
+      return t.generic;
   }
 }

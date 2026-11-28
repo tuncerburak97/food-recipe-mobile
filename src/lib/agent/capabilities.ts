@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/ui/icon';
+import { strings } from '@/i18n';
 
 /**
  * What the assistant can do, as tiles (Home, the empty chat, the composer's shortcut). A tile opens a
@@ -14,20 +15,26 @@ export interface Capability {
   hint: string;
 }
 
+/** A tile whose texts are read from the app's language each time they are used. */
+const capability = (kind: GuideKind, icon: IconName): Capability => ({
+  kind,
+  icon,
+  get title() {
+    return strings().agent.capabilities[kind].title;
+  },
+  get hint() {
+    return strings().agent.capabilities[kind].hint;
+  },
+});
+
 export const CAPABILITIES: Capability[] = [
-  { kind: 'ingredient', icon: 'leaf-outline', title: 'Malzemeyle', hint: 'İçinde ne olsun?' },
-  { kind: 'creator', icon: 'people-outline', title: 'Şefe göre', hint: 'Bir hesabın tarifleri' },
-  { kind: 'category', icon: 'grid-outline', title: 'Kategori', hint: 'Tatlı, çorba, pilav…' },
-  { kind: 'pantry', icon: 'cube-outline', title: 'Dolabımla', hint: 'Evdekilerle ne çıkar?' },
-  { kind: 'menu', icon: 'calendar-outline', title: 'Menü planla', hint: 'Günlük ya da haftalık' },
-  { kind: 'write', icon: 'sparkles-outline', title: 'Tarif yazdır', hint: 'Yapay Zeka Şefi sana yazsın' },
+  capability('ingredient', 'leaf-outline'),
+  capability('creator', 'people-outline'),
+  capability('category', 'grid-outline'),
+  capability('pantry', 'cube-outline'),
+  capability('menu', 'calendar-outline'),
+  capability('write', 'sparkles-outline'),
 ];
 
 /** The four Home shows (the chat has them all): the jobs people start with most. */
 export const HOME_CAPABILITIES = CAPABILITIES.filter((c) => ['ingredient', 'creator', 'pantry', 'menu'].includes(c.kind));
-
-/** "a", "a ve b", "a, b ve c". */
-export function listTr(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} ve ${items[items.length - 1]}`;
-}

@@ -36,6 +36,7 @@ import { Text } from '@/components/ui/text';
 import { categoryLabel } from '@/constants/categories';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, useStrings } from '@/i18n';
 import { limitDetails, openPaywall, useRefreshAccess } from '@/lib/access';
 import { useRecipeTracking } from '@/lib/analytics';
 import { sourceName } from '@/lib/instagram';
@@ -55,6 +56,8 @@ export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const s = useStrings();
+  const t = s.recipe;
   const query = useRecipe(id);
   useRecipeTracking(query.data);
   const me = useMe().data;
@@ -104,7 +107,7 @@ export default function RecipeScreen() {
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <ScreenHeader />
         {query.isPending ? (
-          <LoadingState label="Tarif yükleniyor" />
+          <LoadingState label={t.loading} />
         ) : locked ? (
           <View style={styles.lockOnly}>
             <RecipeLock details={limitDetails(query.error)} />
@@ -137,16 +140,16 @@ export default function RecipeScreen() {
   };
 
   const resetToOriginal = () =>
-    Alert.alert('Orijinal tarife dön', 'Sana göre yaptığın değişiklikler silinecek.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Orijinale dön', style: 'destructive', onPress: () => reset.mutate(entry.id) },
+    Alert.alert(t.reset.title, t.reset.message, [
+      { text: s.common.actions.cancel, style: 'cancel' },
+      { text: t.reset.confirm, style: 'destructive', onPress: () => reset.mutate(entry.id) },
     ]);
 
   const confirmRemove = () =>
-    Alert.alert('Tariflerimden çıkar', `“${recipe.title}” tariflerinden çıkarılsın mı?`, [
-      { text: 'Vazgeç', style: 'cancel' },
+    Alert.alert(t.remove.title, t.remove.message(recipe.title), [
+      { text: s.common.actions.cancel, style: 'cancel' },
       {
-        text: 'Çıkar',
+        text: s.common.actions.remove,
         style: 'destructive',
         onPress: () =>
           remove.mutate(entry.id, {
@@ -159,17 +162,17 @@ export default function RecipeScreen() {
   // Everything secondary lives in one "…" menu to keep the screen calm.
   const openMenu = () => {
     const actions: { label: string; run: () => void; destructive?: boolean }[] = [
-      { label: 'Paylaş', run: () => void shareRecipe(entry).catch((e) => Alert.alert(describeError(e).title, describeError(e).message)) },
+      { label: s.common.actions.share, run: () => void shareRecipe(entry).catch((e) => Alert.alert(describeError(e).title, describeError(e).message)) },
     ];
-    if (source) actions.push({ label: `Videoyu ${sourceName(source.shortcode)}’da aç`, run: () => Linking.openURL(source.url) });
-    if (mine && entry.customized) actions.push({ label: 'Orijinal tarife dön', run: resetToOriginal });
-    if (mine) actions.push({ label: 'Tariflerimden çıkar', run: confirmRemove, destructive: true });
+    if (source) actions.push({ label: t.openVideoIn(sourceName(source.shortcode)), run: () => Linking.openURL(source.url) });
+    if (mine && entry.customized) actions.push({ label: t.reset.title, run: resetToOriginal });
+    if (mine) actions.push({ label: t.remove.title, run: confirmRemove, destructive: true });
 
     if (Platform.OS === 'ios') {
       const destructive = actions.findIndex((a) => a.destructive);
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          options: [...actions.map((a) => a.label), 'Vazgeç'],
+          options: [...actions.map((a) => a.label), s.common.actions.cancel],
           cancelButtonIndex: actions.length,
           destructiveButtonIndex: destructive >= 0 ? destructive : undefined,
         },
@@ -178,12 +181,12 @@ export default function RecipeScreen() {
     } else {
       Alert.alert(recipe.title, undefined, [
         ...actions.map((a) => ({ text: a.label, onPress: a.run, style: a.destructive ? ('destructive' as const) : undefined })),
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: s.common.actions.cancel, style: 'cancel' },
       ]);
     }
   };
 
-  const overline = [entry.origin === 'ai' ? 'Sana özel' : null, categoryLabel(recipe.category)].filter(Boolean).join(' · ');
+  const overline = [entry.origin === 'ai' ? t.madeForYou : null, categoryLabel(recipe.category)].filter(Boolean).join(' · ');
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
@@ -235,12 +238,12 @@ export default function RecipeScreen() {
                 <View style={[styles.custom, { backgroundColor: colors.surfaceMuted }]}>
                   <Icon name="color-wand-outline" size={18} color={colors.text} />
                   <Text variant="subhead" style={styles.flex}>
-                    Sana göre uyarlandı{entry.customNote ? `: ${entry.customNote}` : ''}
+                    {t.adapted(entry.customNote)}
                   </Text>
                   {mine && (
-                    <Pressable onPress={resetToOriginal} hitSlop={10} accessibilityRole="button" accessibilityLabel="Orijinal tarife dön">
+                    <Pressable onPress={resetToOriginal} hitSlop={10} accessibilityRole="button" accessibilityLabel={t.reset.title}>
                       <Text variant="subhead" weight="700" color="accentText">
-                        Orijinal
+                        {t.original}
                       </Text>
                     </Pressable>
                   )}
@@ -258,18 +261,18 @@ export default function RecipeScreen() {
                 <ListRow
                   first={!source}
                   leading={<ChefAvatar size={40} />}
-                  title="Yapay Zeka Şefi’ne sor"
-                  subtitle="Eksik malzeme, porsiyon, süre… Tarifi sana göre uyarlar."
+                  title={t.askChef}
+                  subtitle={t.askChefHint}
                   onPress={openAssistant}
                 />
               </ListGroup>
 
               <SegmentedControl
-                label="Tarif bölümü"
+                label={t.tabs.label}
                 segments={[
-                  { value: 'ingredients' as Tab, label: 'Malzemeler' },
-                  ...(hasSteps ? [{ value: 'steps' as Tab, label: 'Yapılışı' }] : []),
-                  ...(hasNotes ? [{ value: 'notes' as Tab, label: 'İpuçları' }] : []),
+                  { value: 'ingredients' as Tab, label: t.tabs.ingredients },
+                  ...(hasSteps ? [{ value: 'steps' as Tab, label: t.tabs.method }] : []),
+                  ...(hasNotes ? [{ value: 'notes' as Tab, label: t.tabs.tips }] : []),
                 ]}
                 value={tab}
                 onChange={setTab}
@@ -280,25 +283,25 @@ export default function RecipeScreen() {
                   {people != null && (
                     <View style={[styles.servings, { borderColor: colors.border }]}>
                       <View style={styles.flex}>
-                        <Text variant="headline">Kaç kişilik?</Text>
+                        <Text variant="headline">{t.servingsQuestion}</Text>
                         <Text variant="footnote" color="textSecondary">
-                          {ingredientCount(recipe)} malzeme
+                          {s.common.words.ingredients(ingredientCount(recipe))}
                         </Text>
                       </View>
                       <ServingsStepper value={people} onChange={setServings} />
                     </View>
                   )}
-                  <IngredientChecklist groups={recipe.ingredient_groups} factor={factor} />
+                  <IngredientChecklist groups={recipe.ingredient_groups} factor={factor} lang={recipeLang(recipe)} />
                   <KitchenBar entry={entry} factor={factor} />
                   <Text variant="footnote" color="textTertiary" align="center">
-                    Hazırladığın malzemeye dokunup işaretleyebilirsin
+                    {t.tickHint}
                   </Text>
                 </View>
               )}
               {tab === 'steps' && (
                 <View style={styles.tab}>
                   <Text variant="footnote" color="textSecondary">
-                    {recipe.steps.length} adım · “Pişirmeye başla” ile adım adım ilerleyebilirsin
+                    {t.stepsLine(recipe.steps.length)}
                   </Text>
                   <StepList recipe={recipe} />
                 </View>
@@ -322,10 +325,10 @@ export default function RecipeScreen() {
       </Animated.View>
 
       <View style={[styles.floating, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <IconButton icon="chevron-back" label="Geri" tone="overlay" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <IconButton icon="chevron-back" label={s.common.actions.back} tone="overlay" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         <View style={styles.floatingRight}>
           {!mine && source && <SavePill onPress={addToMine} busy={save.isPending} />}
-          <IconButton icon="ellipsis-horizontal" label="Diğer seçenekler" tone="overlay" onPress={openMenu} />
+          <IconButton icon="ellipsis-horizontal" label={t.moreOptions} tone="overlay" onPress={openMenu} />
         </View>
       </View>
 
@@ -333,11 +336,11 @@ export default function RecipeScreen() {
         <StickyFooter style={styles.footer}>
           {hasSteps ? (
             <>
-              <Button title="Sor" icon="chatbubble-ellipses-outline" variant="secondary" onPress={openAssistant} style={styles.ask} />
-              <Button title="Pişirmeye başla" trailingIcon="arrow-forward" onPress={() => router.push(`/cook/${entry.id}`)} style={styles.flex} />
+              <Button title={t.ask} icon="chatbubble-ellipses-outline" variant="secondary" onPress={openAssistant} style={styles.ask} />
+              <Button title={t.startCooking} trailingIcon="arrow-forward" onPress={() => router.push(`/cook/${entry.id}`)} style={styles.flex} />
             </>
           ) : (
-            <Button title="Yapay Zeka Şefi’ne sor" icon="chatbubble-ellipses-outline" onPress={openAssistant} style={styles.flex} />
+            <Button title={t.askChef} icon="chatbubble-ellipses-outline" onPress={openAssistant} style={styles.flex} />
           )}
         </StickyFooter>
       )}
@@ -348,17 +351,18 @@ export default function RecipeScreen() {
 /** "Kaydet" over the photo: a labeled white pill, clearer than a bare bookmark glyph. */
 function SavePill({ onPress, busy }: { onPress: () => void; busy: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <Pressable
       onPress={onPress}
       disabled={busy}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel="Tariflerime kaydet"
+      accessibilityLabel={s.recipe.saveToMine}
       style={({ pressed }) => [styles.savePill, { backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 }]}>
       {busy ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="bookmark-outline" size={17} color={colors.text} />}
       <Text variant="subhead" weight="700">
-        Kaydet
+        {s.common.actions.save}
       </Text>
     </Pressable>
   );

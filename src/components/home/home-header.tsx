@@ -3,14 +3,20 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
+import { locale, stringsFor, useStrings, type Strings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 
-function greeting(date = new Date()): string {
+function greeting(t: Strings['home']['greeting'], date = new Date()): string {
   const h = date.getHours();
-  if (h < 5) return 'İyi geceler';
-  if (h < 11) return 'Günaydın';
-  if (h < 18) return 'İyi günler';
-  return 'İyi akşamlar';
+  if (h < 5) return t.night;
+  if (h < 11) return t.morning;
+  if (h < 18) return t.day;
+  return t.evening;
+}
+
+/** A guest's name is the word "guest" in the language the account was made in: not a name to greet. */
+function isGuestWord(name: string): boolean {
+  return name === stringsFor('tr').common.words.guest || name === stringsFor('en').common.words.guest;
 }
 
 interface Props {
@@ -23,9 +29,11 @@ interface Props {
 
 /** Top of Home: the avatar with the date and a greeting (opens Profil), and the notifications bell. */
 export function HomeHeader({ name, onProfile, unseen = 0, onInbox }: Props) {
+  const s = useStrings();
+  const t = s.home.greeting;
   const first = name?.trim().split(' ')[0];
-  const today = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const hello = first && first !== 'Misafir' ? `${greeting()}, ${first}` : greeting();
+  const today = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const hello = first && !isGuestWord(first) ? t.withName(greeting(t), first) : greeting(t);
 
   return (
     <View style={styles.row}>
@@ -33,9 +41,9 @@ export function HomeHeader({ name, onProfile, unseen = 0, onInbox }: Props) {
         onPress={onProfile}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`${hello}. Profil`}
+        accessibilityLabel={t.profileLabel(hello)}
         style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
-        <Avatar name={name || 'Misafir'} size={44} />
+        <Avatar name={name || s.common.words.guest} size={44} />
         <View style={styles.flex}>
           <Text variant="overline" color="textTertiary" numberOfLines={1}>
             {upperTr(today)}
@@ -45,7 +53,7 @@ export function HomeHeader({ name, onProfile, unseen = 0, onInbox }: Props) {
           </Text>
         </View>
       </Pressable>
-      {onInbox && <IconButton icon="notifications-outline" label="Bildirimler" badge={unseen} onPress={onInbox} />}
+      {onInbox && <IconButton icon="notifications-outline" label={s.home.notifications} badge={unseen} onPress={onInbox} />}
     </View>
   );
 }

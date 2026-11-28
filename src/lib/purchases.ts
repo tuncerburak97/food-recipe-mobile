@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
+import { strings } from '@/i18n';
 import type { AppConfig, Plan } from '@/lib/access';
 
 // Purchases go through RevenueCat (App Store / Google Play underneath). Its native module exists
@@ -179,18 +180,19 @@ export async function buy(plan: StorePlan, config: AppConfig): Promise<PurchaseO
 }
 
 function purchaseMessage(code: string | undefined, codes: Sdk['PURCHASES_ERROR_CODE']): string {
+  const t = strings().paywall.purchase.errors;
   switch (code) {
     case codes.NETWORK_ERROR:
     case codes.OFFLINE_CONNECTION_ERROR:
-      return 'İnternet bağlantını kontrol edip tekrar dener misin?';
+      return t.network;
     case codes.PURCHASE_NOT_ALLOWED_ERROR:
-      return 'Bu cihazda satın alma kapalı. Ekran Süresi ya da ebeveyn denetimi ayarlarına bakabilirsin.';
+      return t.notAllowed;
     case codes.STORE_PROBLEM_ERROR:
-      return 'Mağaza şu an yanıt vermiyor. Birazdan tekrar dener misin?';
+      return t.store;
     case codes.PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR:
-      return 'Bu plan şu an satın alınamıyor. Birazdan tekrar dener misin?';
+      return t.productUnavailable;
     default:
-      return 'Satın alma tamamlanamadı. Senden ücret alınmadı; tekrar deneyebilirsin.';
+      return t.other;
   }
 }
 

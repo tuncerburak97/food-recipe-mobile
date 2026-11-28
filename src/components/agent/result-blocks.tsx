@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { openScreen } from '@/hooks/use-agent-chat';
 import { useTheme } from '@/hooks/use-theme';
+import { upper, useStrings } from '@/i18n';
 import { useTask } from '@/lib/agent/tasks';
 import type { AgentBlock, AgentLink, AgentRecipeItem } from '@/lib/agent/types';
 import { CATEGORY_LABELS, formatMinutes, totalMinutes } from '@/lib/format';
@@ -37,7 +38,7 @@ function CardHead({ title, meta }: { title?: string; meta?: string }) {
   return (
     <View style={styles.cardHead}>
       <Text variant="overline" color="textTertiary" numberOfLines={1} style={styles.flex}>
-        {(title ?? '').toLocaleUpperCase('tr-TR')}
+        {upper(title ?? '')}
       </Text>
       {meta ? (
         <Text variant="footnote" color="textTertiary">
@@ -50,15 +51,16 @@ function CardHead({ title, meta }: { title?: string; meta?: string }) {
 
 function RecipeRow({ item, last, label }: { item: AgentRecipeItem; last: boolean; label?: string }) {
   const { colors } = useTheme();
+  const t = useStrings().agent.results;
   const { entry, missing } = item;
   const { recipe } = entry;
   const minutes = totalMinutes(recipe);
-  const from = entry.origin === 'ai' ? 'Sana özel' : entry.origin === 'voice' ? 'Sesli tarif' : entry.source ? `@${entry.source.ownerUsername}` : null;
+  const from = entry.origin === 'ai' ? t.originAi : entry.origin === 'voice' ? t.originVoice : entry.source ? `@${entry.source.ownerUsername}` : null;
   const facts = [minutes != null ? formatMinutes(minutes) : CATEGORY_LABELS[recipe.category], from].filter(Boolean).join(' · ');
   const note = missing
     ? missing.length === 0
-      ? { label: 'Hepsi evde', color: colors.success }
-      : { label: `${missing.length} eksik: ${missing.slice(0, 2).join(', ')}${missing.length > 2 ? '…' : ''}`, color: colors.warning }
+      ? { label: t.allAtHome, color: colors.success }
+      : { label: t.missing(missing.length, `${missing.slice(0, 2).join(', ')}${missing.length > 2 ? '…' : ''}`), color: colors.warning }
     : null;
 
   return (
@@ -66,7 +68,7 @@ function RecipeRow({ item, last, label }: { item: AgentRecipeItem; last: boolean
       onPress={() => router.push(`/recipe/${entry.id}`)}
       accessibilityRole="button"
       accessibilityLabel={[label, recipe.title, facts, note?.label].filter(Boolean).join(', ')}
-      accessibilityHint="Tarifi açar"
+      accessibilityHint={t.opensRecipe}
       style={({ pressed }) => [
         styles.row,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -78,7 +80,7 @@ function RecipeRow({ item, last, label }: { item: AgentRecipeItem; last: boolean
       <View style={styles.body}>
         {label ? (
           <Text variant="overline" color="accentText" numberOfLines={1}>
-            {label.toLocaleUpperCase('tr-TR')}
+            {upper(label)}
           </Text>
         ) : null}
         <Text variant="headline" numberOfLines={2}>
@@ -100,6 +102,7 @@ function RecipeRow({ item, last, label }: { item: AgentRecipeItem; last: boolean
 
 function RecipeBlock({ title, items, total, more }: { title?: string; items: AgentRecipeItem[]; total?: number; more?: AgentLink }) {
   const { colors } = useTheme();
+  const t = useStrings().agent.results;
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, FIRST);
   const close = items.some((i) => i.partial);
@@ -110,14 +113,14 @@ function RecipeBlock({ title, items, total, more }: { title?: string; items: Age
 
   return (
     <Card>
-      <CardHead title={title} meta={`${count} tarif${close ? ' · yakın eşleşmeler var' : ''}`} />
+      <CardHead title={title} meta={t.count(count, close)} />
       {shown.map((it, i) => (
         <RecipeRow key={it.entry.id} item={it} last={i === shown.length - 1 && !footer} />
       ))}
       {beyond ? (
         <View style={[styles.beyond, { borderTopColor: colors.border }]}>
           <Text variant="footnote" color="textSecondary">
-            En iyi {items.length} tarif burada; daraltmak için aşağıdan sor.
+            {t.bestHere(items.length)}
           </Text>
           {more ? <Chip label={more.label} icon="open-outline" kind="button" tone="sunken" size="sm" onPress={() => openScreen(more)} /> : null}
         </View>
@@ -128,7 +131,7 @@ function RecipeBlock({ title, items, total, more }: { title?: string; items: Age
           accessibilityRole="button"
           style={({ pressed }) => [styles.more, { borderTopColor: colors.border }, pressed && { backgroundColor: colors.surfaceMuted }]}>
           <Text variant="subhead" color="accentText">
-            {all ? 'Daha az göster' : `Tümünü gör (${count > items.length ? `${items.length}/${count}` : items.length})`}
+            {all ? t.showLess : t.showAll(count > items.length ? `${items.length}/${count}` : String(items.length))}
           </Text>
         </Pressable>
       ) : null}
@@ -138,9 +141,10 @@ function RecipeBlock({ title, items, total, more }: { title?: string; items: Age
 
 /** A menu: one labelled row per day or meal. */
 function PlanBlock({ title, plan }: { title?: string; plan: { label: string; recipe: AgentRecipeItem }[] }) {
+  const t = useStrings().agent.results;
   return (
     <Card>
-      <CardHead title={title || 'Menün'} meta={`${plan.length} öğün`} />
+      <CardHead title={title || t.menuTitle} meta={t.meals(plan.length)} />
       {plan.map((p, i) => (
         <RecipeRow key={`${p.label}-${p.recipe.entry.id}`} item={p.recipe} label={p.label} last={i === plan.length - 1} />
       ))}
@@ -194,35 +198,37 @@ function NoticeBlock({ title, lines, links }: { title: string; lines: string[]; 
 
 /** An AI chef recipe being written in the background: follows the job until its recipe is there. */
 function JobBlock({ job }: { job: GenerationJob }) {
+  const s = useStrings();
+  const t = s.agent.results;
   const live = useGenerations().data?.items.find((j) => j.id === job.id) ?? job;
   if (live.status === 'done' && live.entry_id) {
     return (
-      <StatusCard icon="sparkles" tone="success" title="Tarifin hazır">
+      <StatusCard icon="sparkles" tone="success" title={t.jobDone}>
         {live.title ? (
           <Text variant="callout" color="textSecondary">
             {live.title}
           </Text>
         ) : null}
-        <Links links={[{ screen: 'recipe', id: String(live.entry_id), label: 'Tarifi aç' }]} />
+        <Links links={[{ screen: 'recipe', id: String(live.entry_id), label: s.agent.open.recipe }]} />
       </StatusCard>
     );
   }
   if (live.status === 'failed') {
     return (
-      <StatusCard icon="alert" tone="danger" title="Tarif yazılamadı">
+      <StatusCard icon="alert" tone="danger" title={t.jobFailed}>
         <Text variant="callout" color="textSecondary">
-          {live.error?.message ?? 'Tekrar dener misin?'}
+          {live.error?.message ?? t.jobFailedHint}
         </Text>
       </StatusCard>
     );
   }
   return (
-    <StatusCard icon="sparkles" tone="neutral" busy title="Yapay Zeka Şefi tarifini yazıyor">
+    <StatusCard icon="sparkles" tone="neutral" busy title={t.jobRunning}>
       <Text variant="callout" color="textSecondary">
-        {jobIngredients(live).slice(0, 4).join(', ')} · yaklaşık 1 dakika
+        {t.jobEta(jobIngredients(live).slice(0, 4).join(', '))}
       </Text>
       <Text variant="footnote" color="textTertiary">
-        Burada bekleyebilir ya da çıkabilirsin; hazır olunca haber veririz.
+        {t.jobWait}
       </Text>
     </StatusCard>
   );
@@ -231,19 +237,21 @@ function JobBlock({ job }: { job: GenerationJob }) {
 /** An adaptation the app is running ("Airfryer’a uyarlanıyor"), then a button to the new version. */
 function AdaptBlock({ title, label, taskKey }: { title: string; label: string; taskKey: string }) {
   const task = useTask(taskKey);
+  const s = useStrings();
+  const t = s.agent.results;
   if (task?.status === 'done') {
     return (
-      <StatusCard icon="checkmark" tone="success" title="Senin versiyonun hazır">
+      <StatusCard icon="checkmark" tone="success" title={t.adaptDone}>
         <Text variant="callout" color="textSecondary">
           {title} · {task.note}
         </Text>
-        <Links links={[{ screen: 'recipe', id: task.entryId, label: 'Tarifi aç' }]} />
+        <Links links={[{ screen: 'recipe', id: task.entryId, label: s.agent.open.recipe }]} />
       </StatusCard>
     );
   }
   if (task?.status === 'failed') {
     return (
-      <StatusCard icon="alert" tone="danger" title="Uyarlanamadı">
+      <StatusCard icon="alert" tone="danger" title={t.adaptFailed}>
         <Text variant="callout" color="textSecondary">
           {task.message}
         </Text>
@@ -253,7 +261,7 @@ function AdaptBlock({ title, label, taskKey }: { title: string; label: string; t
   return (
     <StatusCard icon="sparkles" tone="neutral" busy title={label}>
       <Text variant="callout" color="textSecondary">
-        {title} · 10-30 saniye
+        {t.adaptEta(title)}
       </Text>
     </StatusCard>
   );
@@ -261,11 +269,12 @@ function AdaptBlock({ title, label, taskKey }: { title: string; label: string; t
 
 function CreatorChip({ c }: { c: Creator }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <Pressable
       onPress={() => router.push(`/creator/${encodeURIComponent(c.username)}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${c.full_name || c.username}, ${c.recipe_count} tarif`}
+      accessibilityLabel={`${c.full_name || c.username}, ${s.common.words.recipes(c.recipe_count)}`}
       style={({ pressed }) => [styles.creator, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { backgroundColor: colors.surfaceMuted }]}>
       <Avatar name={c.full_name || c.username} uri={c.avatar_url || undefined} size={40} />
       <View style={styles.creatorText}>
@@ -273,7 +282,7 @@ function CreatorChip({ c }: { c: Creator }) {
           {c.full_name || `@${c.username}`}
         </Text>
         <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-          @{c.username} · {c.recipe_count} tarif
+          @{c.username} · {s.common.words.recipes(c.recipe_count)}
         </Text>
       </View>
     </Pressable>

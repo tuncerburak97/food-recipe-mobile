@@ -66,11 +66,14 @@ export interface Step {
 
 export interface Recipe {
   is_recipe: boolean;
-  /**
-   * ISO 639-1 code of the source (caption or speech), e.g. "en". The recipe itself is always written
-   * in Turkish: a foreign source is translated and its measures adapted (see translatedLine).
-   */
+  /** ISO 639-1 code of the source (caption or speech), e.g. "en". */
   language: string;
+  /**
+   * ISO 639-1 code of the language the recipe is written in: "tr" or "en". A Turkish source stays
+   * Turkish and an English one English; any other is translated (see translatedLine). Recipes from
+   * before the app spoke English do not have the field: they are Turkish (see recipeLang).
+   */
+  text_language?: string | null;
   title: string;
   title_source: 'text' | 'inferred';
   description: string | null;

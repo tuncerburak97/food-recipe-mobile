@@ -6,6 +6,7 @@ import { ProgressBar } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { videoClock } from '@/lib/format';
 
 const BARS = 40;
@@ -35,6 +36,7 @@ function bars(values: number[]): number[] {
  */
 export function VoiceTrack({ playing, loading, currentTime, duration, waveform, onToggle, onSeek }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().voiceRecipe.card;
   const [width, setWidth] = useState(0);
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const shape = bars(waveform);
@@ -46,7 +48,7 @@ export function VoiceTrack({ playing, loading, currentTime, duration, waveform, 
         onPress={onToggle}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel={playing ? 'Duraklat' : 'Kaydı dinle'}
+        accessibilityLabel={playing ? t.pause : t.listen}
         accessibilityState={{ busy: loading }}
         style={({ pressed }) => [styles.play, { backgroundColor: colors.ink, opacity: pressed ? 0.8 : 1 }]}>
         {loading ? (
@@ -63,7 +65,7 @@ export function VoiceTrack({ playing, loading, currentTime, duration, waveform, 
           disabled={duration <= 0}
           hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="adjustable"
-          accessibilityLabel="Kaydın akışı"
+          accessibilityLabel={t.timeline}
           accessibilityValue={{ text: `${videoClock(currentTime)} / ${videoClock(duration)}` }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => onSeek(progress + (e.nativeEvent.actionName === 'increment' ? step : -step))}

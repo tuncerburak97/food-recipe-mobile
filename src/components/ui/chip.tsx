@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface ChipProps {
   label: string;
@@ -30,6 +31,7 @@ interface ChipProps {
  */
 export function Chip({ label, icon, count, selected, onPress, removable, disabled, tone = 'raised', size = 'md', kind = 'toggle', style }: ChipProps) {
   const { colors } = useTheme();
+  const s = useStrings();
   const idle = tone === 'raised' ? { backgroundColor: colors.surface, borderColor: colors.border } : { backgroundColor: colors.surfaceMuted, borderColor: colors.surfaceMuted };
   const on = { backgroundColor: colors.accentStrong, borderColor: colors.accentStrong };
   const fg = selected ? colors.onAccent : colors.text;
@@ -61,7 +63,7 @@ export function Chip({ label, icon, count, selected, onPress, removable, disable
       disabled={disabled}
       hitSlop={4}
       accessibilityRole={removable || kind === 'button' ? 'button' : 'checkbox'}
-      accessibilityLabel={removable ? `${label}, çıkar` : count != null ? `${label}, ${count}` : label}
+      accessibilityLabel={removable ? s.browse.ui.chipRemove(label) : count != null ? `${label}, ${count}` : label}
       accessibilityState={removable || kind === 'button' ? { disabled: !!disabled } : { checked: !!selected, disabled: !!disabled }}
       style={({ pressed }) => [shape, pressed && styles.pressed]}>
       {content}

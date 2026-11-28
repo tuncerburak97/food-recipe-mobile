@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { SheetLayout } from '@/components/ui/layout';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { useCreator } from '@/lib/queries';
 
 /** One Instagram account or YouTube channel: who it is, how many recipes, and all of its recipes. */
@@ -16,17 +17,19 @@ export default function CreatorScreen() {
   const { username: raw } = useLocalSearchParams<{ username: string }>();
   const username = decodeURIComponent(raw ?? '');
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.browse.creator;
   const creator = useCreator(username).data;
   const name = creator?.full_name || username;
   const youtube = creator?.source === 'youtube';
   const place = youtube ? 'YouTube' : 'Instagram';
   const profileUrl = creator?.profile_url || `https://www.instagram.com/${encodeURIComponent(username)}/`;
-  const facts = [`@${username}`, creator ? `${creator.recipe_count} tarif` : null].filter(Boolean).join(' · ');
+  const facts = [`@${username}`, creator ? s.common.words.recipes(creator.recipe_count) : null].filter(Boolean).join(' · ');
 
   const header = (
     <View style={styles.header}>
       <BackBar />
-      <View style={styles.identity} accessible accessibilityRole="header" accessibilityLabel={[name, creator?.verified ? 'onaylı hesap' : null, facts].filter(Boolean).join(', ')}>
+      <View style={styles.identity} accessible accessibilityRole="header" accessibilityLabel={[name, creator?.verified ? t.verifiedSpoken : null, facts].filter(Boolean).join(', ')}>
         <Avatar name={name} uri={creator?.avatar_url || undefined} size={64} />
         <View style={styles.names}>
           <View style={styles.nameRow}>
@@ -41,11 +44,11 @@ export default function CreatorScreen() {
         </View>
       </View>
       <Button
-        title={`${place}’da aç`}
+        title={t.openIn(place)}
         icon={youtube ? 'logo-youtube' : 'logo-instagram'}
         variant="outline"
         size="md"
-        accessibilityHint={`Hesabın ${place} sayfasını açar`}
+        accessibilityHint={t.openInHint(place)}
         onPress={() => Linking.openURL(profileUrl)}
         style={styles.button}
       />
@@ -58,9 +61,9 @@ export default function CreatorScreen() {
         params={{ scope: 'all', owner: username }}
         empty={{
           icon: 'book-outline',
-          title: 'Tarif yok',
-          message: 'Bu hesaptan henüz kayıtlı tarif yok. Beğendiğin bir videosunu ekleyebilirsin.',
-          action: <Button title="Videodan tarif ekle" onPress={() => router.push('/add')} />,
+          title: t.emptyTitle,
+          message: t.emptyMessage,
+          action: <Button title={s.browse.addFromVideo} onPress={() => router.push('/add')} />,
         }}
       />
     </SheetLayout>

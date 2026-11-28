@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } f
 import { Text } from '@/components/ui/text';
 import { categoryLabel } from '@/constants/categories';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 import type { Category } from '@/lib/types';
 
@@ -48,6 +49,7 @@ export function PlateMark({ size = 64 }: { size?: number }) {
  */
 export function AiHero({ category, pending, style }: { category: Category; pending?: boolean; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <View style={[styles.box, { backgroundColor: colors.peach }, style]}>
       <PlateMark size={120} />
@@ -58,7 +60,7 @@ export function AiHero({ category, pending, style }: { category: Category; pendi
         <View style={[styles.badge, { backgroundColor: colors.surface }]}>
           <ActivityIndicator size="small" color={colors.textSecondary} />
           <Text variant="footnote" color="textSecondary">
-            Görsel hazırlanıyor
+            {s.recipe.imagePending}
           </Text>
         </View>
       )}

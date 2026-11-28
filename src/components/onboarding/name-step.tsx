@@ -1,7 +1,7 @@
 import { QuestionStep } from '@/components/onboarding/question-step';
-import { COPY } from '@/components/onboarding/steps';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
+import { useStrings } from '@/i18n';
 
 export const MAX_NAME = 40;
 
@@ -13,19 +13,21 @@ interface Props {
 }
 
 export function NameStep({ name, onChange, onNext, kicker }: Props) {
+  const s = useStrings();
+  const t = s.onboarding.name;
   const trimmed = name.trim();
 
   return (
     <QuestionStep
       kicker={kicker}
-      title={COPY.name.title}
-      subtitle={COPY.name.subtitle}
-      footer={<Button title={trimmed ? 'Devam' : 'İsimsiz devam et'} trailingIcon="arrow-forward" onPress={onNext} />}>
+      title={t.title}
+      subtitle={t.subtitle}
+      footer={<Button title={trimmed ? s.common.actions.next : t.nextUnnamed} trailingIcon="arrow-forward" onPress={onNext} />}>
       <TextField
-        label="Adın"
+        label={t.label}
         value={name}
         onChangeText={onChange}
-        placeholder="Örneğin Ayşe"
+        placeholder={t.placeholder}
         maxLength={MAX_NAME}
         autoCapitalize="words"
         autoComplete="given-name"
@@ -33,7 +35,7 @@ export function NameStep({ name, onChange, onNext, kicker }: Props) {
         autoCorrect={false}
         returnKeyType="next"
         onSubmitEditing={onNext}
-        help="Sonra Profil’den değiştirebilirsin."
+        help={t.help}
       />
     </QuestionStep>
   );

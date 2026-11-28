@@ -5,6 +5,7 @@ import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, w
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { locale, useStrings } from '@/i18n';
 import type { AgentStep } from '@/lib/agent/types';
 
 /** A soft shimmer on the "thinking" line, so a quiet second still looks alive. */
@@ -37,10 +38,6 @@ function StepLine({ step }: { step: AgentStep }) {
   );
 }
 
-function seconds(ms: number) {
-  return `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn`;
-}
-
 interface Props {
   steps: AgentStep[];
   status?: string;
@@ -56,6 +53,8 @@ interface Props {
  */
 export function WorkLog({ steps, status, streaming, answering, ms }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.agent.work;
   const [open, setOpen] = useState(false);
   const folded = !streaming || answering;
 
@@ -68,7 +67,7 @@ export function WorkLog({ steps, status, streaming, answering, ms }: Props) {
             <View style={[styles.dot, { backgroundColor: colors.accent }]} />
           </View>
           <Text variant="callout" color="textSecondary">
-            {status || 'Düşünüyorum'}…
+            {status || t.thinking}…
           </Text>
         </View>
       </Pulse>
@@ -77,13 +76,14 @@ export function WorkLog({ steps, status, streaming, answering, ms }: Props) {
 
   if (folded && !open) {
     const n = steps.length;
-    const summary = [`${n} arama`, ms ? seconds(ms) : null].filter(Boolean).join(' · ');
+    const took = ms ? s.common.format.seconds((ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })) : null;
+    const summary = [t.searches(n), took].filter(Boolean).join(' · ');
     return (
       <Pressable
         onPress={() => setOpen(true)}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`${summary}. Adımları göster`}
+        accessibilityLabel={t.showSteps(summary)}
         style={({ pressed }) => [styles.summary, pressed && styles.pressed]}>
         <Icon name="sparkles-outline" size={14} color={colors.textTertiary} />
         <Text variant="footnote" color="textTertiary">
@@ -96,13 +96,13 @@ export function WorkLog({ steps, status, streaming, answering, ms }: Props) {
 
   return (
     <Animated.View layout={LinearTransition.duration(180)} style={styles.log} accessibilityLiveRegion="polite">
-      {steps.map((s) => (
-        <StepLine key={s.id} step={s} />
+      {steps.map((step) => (
+        <StepLine key={step.id} step={step} />
       ))}
       {folded && (
-        <Pressable onPress={() => setOpen(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Adımları gizle" style={styles.hide}>
+        <Pressable onPress={() => setOpen(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.hideSteps} style={styles.hide}>
           <Text variant="footnote" color="textTertiary">
-            Gizle
+            {t.hide}
           </Text>
         </Pressable>
       )}

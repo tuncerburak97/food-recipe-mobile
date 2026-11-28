@@ -10,6 +10,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { notificationsApi, useAppConfig } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { registerPush } from '@/lib/push';
@@ -25,6 +26,7 @@ export default function NotificationsAskScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
+  const s = useStrings();
   const t = useAppConfig().billing.notifications;
   const [busy, setBusy] = useState(false);
 
@@ -49,9 +51,9 @@ export default function NotificationsAskScreen() {
       close();
       if (!reachable) {
         // Refused before (the system asks only once): the phone's settings are the way back.
-        Alert.alert('Bildirimler telefonda kapalı', 'Açmak için telefonunun Ayarlar’ında Tarif Defteri’nin bildirimlerine izin verebilirsin.', [
-          { text: 'Şimdi değil', style: 'cancel' },
-          { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
+        Alert.alert(s.account.notifications.offTitle, s.account.notifications.offMessage, [
+          { text: s.common.actions.notNow, style: 'cancel' },
+          { text: s.common.actions.openSettings, onPress: () => Linking.openSettings() },
         ]);
       }
     } finally {
@@ -70,7 +72,7 @@ export default function NotificationsAskScreen() {
         <View style={[styles.well, { backgroundColor: colors.accentSoft }]}>
           <Icon name="notifications-outline" size={22} color={colors.accentText} />
         </View>
-        <IconButton icon="close" label="Kapat" tone="muted" onPress={later} />
+        <IconButton icon="close" label={s.common.actions.close} tone="muted" onPress={later} />
       </View>
       <View style={styles.head}>
         <Text variant="title" accessibilityRole="header">

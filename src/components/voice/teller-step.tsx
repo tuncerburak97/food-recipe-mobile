@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ChoiceCard } from '@/components/ui/choice-card';
 import { TextField } from '@/components/ui/text-field';
-import { TELLERS } from '@/lib/voice-recipe';
+import { useStrings } from '@/i18n';
 
 interface Props {
   preset: string | null;
@@ -15,34 +15,35 @@ interface Props {
 
 /** "Tarifi kim anlatıyor?": four quick answers or a typed name, and the dish name. All optional. */
 export function TellerStep({ preset, custom, title, onPreset, onCustom, onTitle }: Props) {
+  const t = useStrings().voiceRecipe.teller;
   const typed = custom.trim().length > 0;
   return (
     <View style={styles.sections}>
       <View style={styles.grid} accessibilityRole="radiogroup">
-        {TELLERS.map((t) => {
-          const selected = !typed && preset === t;
-          return <ChoiceCard key={t} compact title={t} selected={selected} onPress={() => onPreset(selected ? null : t)} />;
+        {t.presets.map((name) => {
+          const selected = !typed && preset === name;
+          return <ChoiceCard key={name} compact title={name} selected={selected} onPress={() => onPreset(selected ? null : name)} />;
         })}
       </View>
       <TextField
-        label="Ya da adını yaz"
+        label={t.nameLabel}
         value={custom}
         onChangeText={onCustom}
-        placeholder="ör. Fatma teyze"
+        placeholder={t.namePlaceholder}
         maxLength={40}
         autoCapitalize="words"
         autoCorrect={false}
         returnKeyType="done"
       />
       <TextField
-        label="Yemeğin adı (isteğe bağlı)"
+        label={t.dishLabel}
         value={title}
         onChangeText={onTitle}
-        placeholder="ör. Mercimek köftesi"
+        placeholder={t.dishPlaceholder}
         maxLength={80}
         autoCapitalize="sentences"
         returnKeyType="done"
-        help="Boş bırakırsan adını anlatılandan biz koyarız."
+        help={t.dishHelp}
       />
     </View>
   );

@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { useStartGeneration } from '@/lib/queries';
 import type { Generation } from '@/lib/types';
@@ -17,6 +18,8 @@ import { showToast } from '@/store/toast';
  */
 export function ChefNote({ generation, title, mine }: { generation: Generation; title: string; mine: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.recipe.chefNote;
   const start = useStartGeneration();
 
   const another = () => {
@@ -26,7 +29,7 @@ export function ChefNote({ generation, title, mine }: { generation: Generation; 
       {
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          showToast({ title: 'Yeni tarif hazırlanıyor', message: 'Hazır olunca haber vereceğiz.' });
+          showToast({ title: t.anotherStarted, message: s.browse.jobs.willNotify });
         },
         onError: (e) => showToast({ title: describeError(e).title, message: describeError(e).message }),
       },
@@ -40,7 +43,7 @@ export function ChefNote({ generation, title, mine }: { generation: Generation; 
           <Icon name="sparkles-outline" size={17} color={colors.text} />
         </View>
         <Text variant="title3" style={styles.flex}>
-          Sana özel hazırlandı
+          {s.recipe.madeForYouLine}
         </Text>
       </View>
       {generation.personal_note ? <Text variant="body">{generation.personal_note}</Text> : null}
@@ -61,15 +64,15 @@ export function ChefNote({ generation, title, mine }: { generation: Generation; 
       {generation.nutrition && <Nutrition values={generation.nutrition} />}
 
       <View style={[styles.lines, { backgroundColor: colors.surface, borderColor: colors.peach }]}>
-        {generation.used_ingredients.length > 0 && <Line label="Elindekilerden" value={generation.used_ingredients.join(', ')} />}
+        {generation.used_ingredients.length > 0 && <Line label={t.fromYours} value={generation.used_ingredients.join(', ')} />}
         <Line
-          label="Ek olarak"
-          value={generation.extra_ingredients.length ? generation.extra_ingredients.join(', ') : 'Gerekmiyor, elindekiler yetiyor'}
+          label={t.extra}
+          value={generation.extra_ingredients.length ? generation.extra_ingredients.join(', ') : t.noExtra}
           divider={generation.used_ingredients.length > 0}
         />
       </View>
 
-      {mine && <Button title="Başka bir tarif öner" icon="refresh" variant="outline" size="md" loading={start.isPending} onPress={another} />}
+      {mine && <Button title={t.another} icon="refresh" variant="outline" size="md" loading={start.isPending} onPress={another} />}
     </View>
   );
 }
@@ -77,16 +80,17 @@ export function ChefNote({ generation, title, mine }: { generation: Generation; 
 /** Per-serving estimate in four columns: kcal, protein, carbs, fat. */
 function Nutrition({ values }: { values: NonNullable<Generation['nutrition']> }) {
   const { colors } = useTheme();
+  const t = useStrings().recipe.chefNote;
   const cells = [
-    { label: 'Kalori', value: `${values.calories}`, unit: 'kcal' },
-    { label: 'Protein', value: `${values.protein_g}`, unit: 'g' },
-    { label: 'Karb.', value: `${values.carbs_g}`, unit: 'g' },
-    { label: 'Yağ', value: `${values.fat_g}`, unit: 'g' },
+    { label: t.calories, value: `${values.calories}`, unit: 'kcal' },
+    { label: t.protein, value: `${values.protein_g}`, unit: 'g' },
+    { label: t.carbs, value: `${values.carbs_g}`, unit: 'g' },
+    { label: t.fat, value: `${values.fat_g}`, unit: 'g' },
   ];
   return (
     <View style={styles.nutrition}>
       <Text variant="footnote" color="textSecondary">
-        Porsiyon başına, yaklaşık
+        {t.perServing}
       </Text>
       <View style={[styles.cells, { backgroundColor: colors.surface, borderColor: colors.peach }]}>
         {cells.map((c, i) => (

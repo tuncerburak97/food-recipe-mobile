@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
+import { useStrings } from '@/i18n';
 
 interface Props {
   title: string;
@@ -23,9 +24,10 @@ function goBack() {
 
 /** The top bar of a pushed screen on the cream page: back button on the left, an optional control on the right. */
 export function BackBar({ right }: { right?: ReactNode }) {
+  const s = useStrings();
   return (
     <View style={styles.bar}>
-      <IconButton icon="chevron-back" label="Geri" tone="surface" onPress={goBack} />
+      <IconButton icon="chevron-back" label={s.common.actions.back} tone="surface" onPress={goBack} />
       {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );

@@ -18,24 +18,35 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { lower, recipeLang, useStrings, type Strings } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, describeError } from '@/lib/api';
-import { capitalize } from '@/lib/format';
+import { capitalize, upperTr } from '@/lib/format';
 import { useRecipe, useSaveCustomRecipe } from '@/lib/queries';
 import type { ChatTurn, Recipe } from '@/lib/types';
 import { chatId, useAssistantChat, type ChatItem } from '@/store/assistant-chats';
 
-/** Questions people ask whoever gave them a recipe, filled in for this recipe. */
-function starterQuestions(recipe: Recipe): string[] {
+/** An oven among the equipment, as a Turkish recipe ("fırın") or an English one ("oven") names it; a Dutch oven is a pot. */
+function namesOven(equipment: string, lang: 'tr' | 'en'): boolean {
+  const text = lower(equipment, lang);
+  return text.includes('fırın') || /\boven\b/.test(text.replace(/dutch oven/g, ''));
+}
+
+/**
+ * Questions people ask whoever gave them a recipe, filled in for this recipe. They are sent as the
+ * user's own message, so they are in the app's language.
+ */
+function starterQuestions(recipe: Recipe, t: Strings['assistant']['starters']): string[] {
+  const lang = recipeLang(recipe);
   const main = recipe.ingredient_groups.flatMap((g) => g.ingredients).find((i) => i.quantity != null && !i.optional);
   const servings = recipe.servings.amount ? Math.round(recipe.servings.amount) : null;
-  const usesOven = recipe.equipment.some((e) => e.toLocaleLowerCase('tr-TR').includes('fırın')) || recipe.steps.some((s) => s.temperature_c != null);
+  const usesOven = recipe.equipment.some((e) => namesOven(e, lang)) || recipe.steps.some((step) => step.temperature_c != null);
   return [
-    main ? `${capitalize(main.name)} yoksa yerine ne kullanabilirim?` : 'Bir malzeme eksikse ne yapayım?',
-    `${servings === 2 ? 4 : 2} kişilik yapacağım, oranlar nasıl olsun?`,
-    usesOven ? 'Fırın yoksa nasıl yaparım?' : 'Önceden hazırlayabilir miyim?',
-    'Pişip pişmediğini nasıl anlarım?',
-    'Artanı nasıl saklarım?',
+    main ? t.substitute({ plain: main.name, capitalized: capitalize(main.name, lang) }) : t.missing,
+    t.servings(servings === 2 ? 4 : 2),
+    usesOven ? t.noOven : t.makeAhead,
+    t.doneness,
+    t.leftovers,
   ];
 }
 
@@ -47,6 +58,8 @@ export default function AssistantScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.assistant;
   const recipeQuery = useRecipe(id);
   const entry = recipeQuery.data;
   const saveCustom = useSaveCustomRecipe();
@@ -59,16 +72,16 @@ export default function AssistantScreen() {
   if (!entry) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-        <ScreenHeader leading="close" title="Yapay Zeka Şefi" tone="muted" safeTop={SAFE_TOP} />
+        <ScreenHeader leading="close" title={s.agent.title} tone="muted" safeTop={SAFE_TOP} />
         {recipeQuery.isError ? (
           <ErrorState
-            title="Tarif açılamadı"
-            message="Bağlantını kontrol edip tekrar dene."
+            title={t.loadFailed.title}
+            message={t.loadFailed.message}
             onRetry={() => recipeQuery.refetch()}
             retrying={recipeQuery.isFetching}
           />
         ) : (
-          <LoadingState label="Tarif yükleniyor" />
+          <LoadingState label={t.loading} />
         )}
       </View>
     );
@@ -138,7 +151,7 @@ export default function AssistantScreen() {
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.surface }]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <ScreenHeader leading="close" title="Yapay Zeka Şefi" subtitle={recipe.title} tone="muted" safeTop={SAFE_TOP} />
+        <ScreenHeader leading="close" title={s.agent.title} subtitle={recipe.title} tone="muted" safeTop={SAFE_TOP} />
       </View>
 
       <ScrollView
@@ -153,18 +166,18 @@ export default function AssistantScreen() {
           <ChefAvatar size={76} ring />
           <View style={styles.introText}>
             <Text variant="overline" color="accent">
-              YAPAY ZEKA ŞEFİ
+              {upperTr(s.agent.title)}
             </Text>
             <Text variant="title2" align="center">
-              Bu tarifte takıldığın her şeyi sor
+              {t.intro.title}
             </Text>
             <Text variant="subhead" color="textSecondary" align="center">
-              Eksik malzeme, porsiyon, süre, saklama… İstersen tarifi senin mutfağına göre uyarlarım.
+              {t.intro.body}
             </Text>
           </View>
         </View>
 
-        {items.length === 0 && <StarterQuestions items={starterQuestions(recipe)} onPick={send} disabled={busy} />}
+        {items.length === 0 && <StarterQuestions items={starterQuestions(recipe, t.starters)} onPick={send} disabled={busy} />}
 
         {items.map((m) => (
           <ChatBubble key={m.id} role={m.role} text={m.text} error={m.error}>
@@ -177,7 +190,7 @@ export default function AssistantScreen() {
                 onOpen={m.appliedEntryId && m.appliedEntryId !== id ? () => router.replace(`/recipe/${m.appliedEntryId}`) : undefined}
               />
             )}
-            {m.error && <Button title="Tekrar dene" variant="secondary" size="md" icon="refresh" onPress={retry} style={styles.retry} />}
+            {m.error && <Button title={s.common.actions.retry} variant="secondary" size="md" icon="refresh" onPress={retry} style={styles.retry} />}
           </ChatBubble>
         ))}
 
@@ -193,7 +206,7 @@ export default function AssistantScreen() {
       <StickyFooter style={[styles.footer, { paddingBottom: (keyboardUp ? 0 : insets.bottom) + 10 }]}>
         <Composer value={input} onChangeText={setInput} onSend={() => send(input)} disabled={busy} />
         <Text variant="caption" weight="400" color="textTertiary" align="center">
-          Asistan sadece bu tarifle ilgili soruları yanıtlar. Yapay zeka hata yapabilir.
+          {t.disclaimer}
         </Text>
       </StickyFooter>
     </KeyboardAvoidingView>

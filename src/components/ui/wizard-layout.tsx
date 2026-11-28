@@ -9,6 +9,7 @@ import { ProgressBar } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   /** Flow name, e.g. "Elimdekilerle tarif". */
@@ -38,6 +39,7 @@ interface Props {
  */
 export function WizardLayout({ flow, title, hint, step, totalSteps, onBack, onClose, next, summary, forward = true, modal = false, children }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
   const insets = useSafeAreaInsets();
   const top = modal && Platform.OS === 'ios' ? 14 : insets.top + 8;
   const icon = next.icon === undefined ? (step < totalSteps ? 'arrow-forward' : null) : next.icon;
@@ -46,18 +48,18 @@ export function WizardLayout({ flow, title, hint, step, totalSteps, onBack, onCl
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.root, { backgroundColor: colors.surface }]}>
       <View style={[styles.header, { paddingTop: top }]}>
         <View style={styles.topRow}>
-          {step > 1 ? <IconButton icon="chevron-back" label="Önceki adım" tone="muted" onPress={onBack} /> : <View style={styles.spacer} />}
+          {step > 1 ? <IconButton icon="chevron-back" label={s.browse.ui.previousStep} tone="muted" onPress={onBack} /> : <View style={styles.spacer} />}
           <View style={styles.flex}>
             <Text variant="footnote" color="textSecondary" align="center" numberOfLines={1}>
               {flow}
             </Text>
-            <Text variant="subhead" weight="700" align="center" accessibilityLabel={`Adım ${step} / ${totalSteps}`}>
-              Adım {step}/{totalSteps}
+            <Text variant="subhead" weight="700" align="center" accessibilityLabel={s.browse.ui.stepSpoken(step, totalSteps)}>
+              {s.browse.ui.step(step, totalSteps)}
             </Text>
           </View>
-          <IconButton icon="close" label="Kapat" tone="muted" onPress={onClose} />
+          <IconButton icon="close" label={s.common.actions.close} tone="muted" onPress={onClose} />
         </View>
-        <ProgressBar value={step / totalSteps} label={`Adım ${step} / ${totalSteps}`} />
+        <ProgressBar value={step / totalSteps} label={s.browse.ui.stepSpoken(step, totalSteps)} />
       </View>
 
       <ScrollView
@@ -88,7 +90,7 @@ export function WizardLayout({ flow, title, hint, step, totalSteps, onBack, onCl
           </Text>
         ) : null}
         <View style={styles.buttons}>
-          {step > 1 ? <Button title="Geri" variant="secondary" onPress={onBack} style={styles.back} /> : null}
+          {step > 1 ? <Button title={s.common.actions.back} variant="secondary" onPress={onBack} style={styles.back} /> : null}
           <Button
             title={next.label}
             onPress={next.onPress}

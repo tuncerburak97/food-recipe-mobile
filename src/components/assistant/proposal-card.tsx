@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import type { AssistantProposal } from '@/lib/types';
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
 /** The assistant's suggested change to the recipe, with "apply to my recipe" / "not now". */
 export function ProposalCard({ proposal, state, onApply, onDismiss, onOpen }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().assistant.proposal;
   if (state === 'dismissed') return null;
   const applied = state === 'applied';
 
@@ -31,11 +33,11 @@ export function ProposalCard({ proposal, state, onApply, onDismiss, onOpen }: Pr
           </View>
           <View style={styles.flex}>
             <Text variant="title3" accessibilityRole="header">
-              {applied ? 'Tarifine uygulandı' : 'Tarifinde değişecekler'}
+              {applied ? t.applied : t.pending}
             </Text>
             {!applied ? (
               <Text variant="subhead" color="textSecondary">
-                Onaylarsan tarifinin sana özel sürümü kaydedilir.
+                {t.pendingHint}
               </Text>
             ) : null}
           </View>
@@ -55,14 +57,14 @@ export function ProposalCard({ proposal, state, onApply, onDismiss, onOpen }: Pr
         {applied ? (
           <>
             <Text variant="subhead" color="textSecondary">
-              Bu sürüm sadece senin tarif defterinde. İstediğin zaman orijinaline dönebilirsin.
+              {t.appliedHint}
             </Text>
-            {onOpen ? <Button title="Tarifimi aç" variant="dark" icon="book-outline" onPress={onOpen} /> : null}
+            {onOpen ? <Button title={t.open} variant="dark" icon="book-outline" onPress={onOpen} /> : null}
           </>
         ) : (
           <View style={styles.actions}>
-            <Button title="Tarifime uygula" icon="checkmark" loading={state === 'applying'} onPress={onApply} />
-            <Button title="Şimdilik değil" variant="ghost" size="md" disabled={state === 'applying'} onPress={onDismiss} />
+            <Button title={t.apply} icon="checkmark" loading={state === 'applying'} onPress={onApply} />
+            <Button title={t.notNow} variant="ghost" size="md" disabled={state === 'applying'} onPress={onDismiss} />
           </View>
         )}
       </Card>

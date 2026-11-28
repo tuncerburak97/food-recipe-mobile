@@ -32,10 +32,10 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 
 const APP_ICON = require('../../../assets/icon/icon.png');
-const APP_NAME = 'Tarif Defteri';
 const ART_HEIGHT = 280;
 /** From the first "Öneriler" row up to the empty "Favoriler" row in the edit-list picture. */
 const MOVE_UP = 63;
@@ -44,59 +44,8 @@ const IOS = Platform.OS !== 'android';
 /** Where the guide was opened from: it changes only the first lines. */
 export type ShareGuideContext = 'home' | 'shared' | 'settings';
 
-const INTRO: Record<ShareGuideContext, { kicker: string; title: string; text: string }> = {
-  home: {
-    kicker: 'Bir kez kur, hep kullan',
-    title: 'Instagram’dan, YouTube’dan tek dokunuşla tarif',
-    text: `${APP_NAME}’ni paylaşım menüsünde ilk sıraya al. Sonra her yemek videosunda Paylaş’a dokunman yeter.`,
-  },
-  shared: {
-    kicker: 'İlk paylaşımın geldi',
-    title: 'Bir dahakine “Diğer”e girme',
-    text: `${APP_NAME}’ni paylaşım menüsünde ilk sıraya al; bir sonraki videoda tek dokunuşla buradasın.`,
-  },
-  settings: {
-    kicker: 'Paylaşım menüsü',
-    title: `${APP_NAME}’ni öne al`,
-    text: 'Üç adımda paylaşım menüsünde ilk sıraya alırsın.',
-  },
-};
-
-const PAGES: { title: string; text: string; Art: () => ReactNode }[] = IOS
-  ? [
-      {
-        title: 'Videoda Paylaş’a dokun',
-        text: 'Yemek videosunda uçak simgesine, sonra alttaki “Paylaş…” seçeneğine dokun.',
-        Art: ReelShareArt,
-      },
-      {
-        title: 'Sondaki “Diğer”e dokun',
-        text: 'Uygulama sırasını en sağa kaydır, “Diğer”e dokun. Açılan listede sağ üstteki “Düzenle”ye bas.',
-        Art: IosShareSheetArt,
-      },
-      {
-        title: `${APP_NAME}’ni favorilere ekle`,
-        text: `${APP_NAME}’nin yanındaki yeşil +’ya dokun, tutup en üste sürükle ve “Bitti”ye bas. Hepsi bu.`,
-        Art: IosEditListArt,
-      },
-    ]
-  : [
-      {
-        title: 'Videoda Paylaş’a dokun',
-        text: 'Yemek videosunda uçak simgesine, sonra alttaki “Paylaş…” seçeneğine dokun.',
-        Art: ReelShareArt,
-      },
-      {
-        title: `${APP_NAME}’ne basılı tut`,
-        text: `Açılan uygulama listesinde ${APP_NAME}’ni bul ve simgesine bir süre basılı tut.`,
-        Art: AndroidGridArt,
-      },
-      {
-        title: '“Sabitle”ye dokun',
-        text: `${APP_NAME} artık listenin en başında durur. Bir sonraki videoda tek dokunuş yeter.`,
-        Art: AndroidPinArt,
-      },
-    ];
+/** The picture of each page; their texts are `shareGuide.ios` / `shareGuide.android`, in the same order. */
+const ART: (() => ReactNode)[] = IOS ? [ReelShareArt, IosShareSheetArt, IosEditListArt] : [ReelShareArt, AndroidGridArt, AndroidPinArt];
 
 interface Props {
   visible: boolean;
@@ -121,10 +70,13 @@ function GuideBody({ onClose, context }: { onClose: () => void; context: ShareGu
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const s = useStrings();
+  const t = s.shareGuide;
+  const pages = (IOS ? t.ios : t.android).map((p, i) => ({ ...p, Art: ART[i] }));
   const scroller = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(0);
-  const last = page === PAGES.length - 1;
-  const intro = INTRO[context];
+  const last = page === pages.length - 1;
+  const intro = t.intro[context];
   const pageWidth = width;
 
   const goTo = (i: number) => {
@@ -153,7 +105,7 @@ function GuideBody({ onClose, context }: { onClose: () => void; context: ShareGu
           <Icon name="arrow-forward" size={16} color={colors.textTertiary} />
           <Image source={APP_ICON} style={styles.appBadge} contentFit="cover" />
         </View>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Kapat" style={[styles.close, { backgroundColor: colors.surfaceMuted }]}>
+        <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={s.common.actions.close} style={[styles.close, { backgroundColor: colors.surfaceMuted }]}>
           <Icon name="close" size={18} color={colors.text} />
         </Pressable>
       </View>
@@ -177,7 +129,7 @@ function GuideBody({ onClose, context }: { onClose: () => void; context: ShareGu
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
         style={styles.pager}>
-        {PAGES.map(({ title, text, Art }, i) => (
+        {pages.map(({ title, text, Art }, i) => (
           <View key={title} style={[styles.page, { width: pageWidth }]}>
             <View style={[styles.artBox, { backgroundColor: colors.peachSoft, borderColor: colors.border }]}>{page === i ? <Art /> : null}</View>
             <View style={styles.pageCopy}>
@@ -200,16 +152,16 @@ function GuideBody({ onClose, context }: { onClose: () => void; context: ShareGu
       </ScrollView>
 
       <View style={styles.bottom}>
-        <PageDots count={PAGES.length} index={page} />
+        <PageDots count={pages.length} index={page} />
         {last ? (
           <>
-            <Button title="Instagram’ı aç ve dene" icon="logo-instagram" onPress={openInstagram} />
-            <Button title="Anladım" variant="ghost" size="md" onPress={onClose} />
+            <Button title={t.openInstagram} icon="logo-instagram" onPress={openInstagram} />
+            <Button title={t.gotIt} variant="ghost" size="md" onPress={onClose} />
           </>
         ) : (
           <>
-            <Button title="Sonraki adım" trailingIcon="arrow-forward" onPress={() => goTo(page + 1)} />
-            <Button title="Şimdi değil" variant="ghost" size="md" onPress={onClose} />
+            <Button title={t.nextStep} trailingIcon="arrow-forward" onPress={() => goTo(page + 1)} />
+            <Button title={s.common.actions.notNow} variant="ghost" size="md" onPress={onClose} />
           </>
         )}
       </View>
@@ -249,6 +201,7 @@ function Phone({ children, dark }: { children: ReactNode; dark?: boolean }) {
 }
 
 function ReelShareArt() {
+  const t = useStrings().shareGuide.art;
   return (
     <Phone dark>
       <LinearGradient colors={['#3A2418', '#B4471F']} style={StyleSheet.absoluteFill} />
@@ -263,10 +216,10 @@ function ReelShareArt() {
       <SheetIn delay={900} style={styles.igSheet}>
         <View style={styles.grabber} />
         <View style={styles.igActions}>
-          <MiniAction icon="link-outline" label="Bağlantı" />
-          <MiniAction icon="add-circle-outline" label="Hikâye" />
+          <MiniAction icon="link-outline" label={t.link} />
+          <MiniAction icon="add-circle-outline" label={t.story} />
           <View>
-            <MiniAction icon="share-outline" label="Paylaş…" strong />
+            <MiniAction icon="share-outline" label={t.share} strong />
             <TapMark size={50} style={{ left: -4, top: -12 }} />
           </View>
         </View>
@@ -309,21 +262,22 @@ function AppTile({ label, color, icon, image, mark, dim }: { label: string; colo
 }
 
 function IosShareSheetArt() {
+  const t = useStrings().shareGuide.art;
   return (
     <Phone>
       <SheetIn delay={200} style={styles.iosSheet}>
         <View style={styles.grabberDark} />
         <View style={styles.appRow}>
-          <AppTile label="Mesajlar" color="#34C759" icon="chatbubble" dim />
+          <AppTile label={t.messages} color="#34C759" icon="chatbubble" dim />
           <AppTile label="Mail" color="#0A84FF" icon="mail" dim />
-          <AppTile label="Notlar" color="#FFCC00" icon="document-text" dim />
-          <AppTile label="Diğer" color="#E5E5EA" icon="ellipsis-horizontal" mark />
+          <AppTile label={t.notes} color="#FFCC00" icon="document-text" dim />
+          <AppTile label={t.more} color="#E5E5EA" icon="ellipsis-horizontal" mark />
         </View>
         <View style={styles.iosList}>
-          {['Kopyala', 'Okuma Listesine Ekle'].map((t) => (
-            <View key={t} style={styles.iosListRow}>
+          {[t.copy, t.readingList].map((action) => (
+            <View key={action} style={styles.iosListRow}>
               <Text variant="footnote" tint="#1C1C1E">
-                {t}
+                {action}
               </Text>
             </View>
           ))}
@@ -334,6 +288,8 @@ function IosShareSheetArt() {
 }
 
 function IosEditListArt() {
+  const s = useStrings();
+  const t = s.shareGuide.art;
   // The app row moves from "Öneriler" up into "Favoriler" after the + is tapped.
   const moved = useSharedValue(0);
   useEffect(() => {
@@ -354,21 +310,21 @@ function IosEditListArt() {
     <Phone>
       <View style={styles.editHeader}>
         <Text variant="footnote" weight="700" tint="#1C1C1E">
-          Uygulamalar
+          {t.apps}
         </Text>
         <Text variant="footnote" weight="700" tint="#0A84FF">
-          Bitti
+          {t.done}
         </Text>
       </View>
       <Text variant="caption" tint="#8E8E93" style={styles.editSection}>
-        FAVORİLER
+        {t.favorites}
       </Text>
       <View style={styles.editGroup}>
-        <EditRow label="Mesajlar" color="#34C759" icon="chatbubble" sign="minus" />
+        <EditRow label={t.messages} color="#34C759" icon="chatbubble" sign="minus" />
         <View style={styles.editSlot} />
       </View>
       <Text variant="caption" tint="#8E8E93" style={styles.editSection}>
-        ÖNERİLER
+        {t.suggestions}
       </Text>
       <View style={styles.editGroup}>
         <Animated.View style={[styles.editRowFloat, row]}>
@@ -388,13 +344,13 @@ function IosEditListArt() {
             </View>
             <Image source={APP_ICON} style={styles.rowIcon} contentFit="cover" />
             <Text variant="footnote" weight="700" tint="#1C1C1E" style={styles.flex}>
-              {APP_NAME}
+              {s.common.appName}
             </Text>
             <Icon name="reorder-three" size={20} color="#C7C7CC" />
           </View>
         </Animated.View>
         <View style={styles.editSlot} />
-        <EditRow label="Notlar" color="#FFCC00" icon="document-text" sign="plus" />
+        <EditRow label={t.notes} color="#FFCC00" icon="document-text" sign="plus" />
       </View>
     </Phone>
   );
@@ -420,20 +376,22 @@ function EditRow({ label, color, icon, sign }: { label: string; color: string; i
 }
 
 function AndroidGridArt() {
+  const s = useStrings();
+  const t = s.shareGuide.art;
   return (
     <Phone>
       <SheetIn delay={200} style={styles.iosSheet}>
         <View style={styles.grabberDark} />
         <View style={styles.appRow}>
-          <AppTile label="Mesajlar" color="#34C759" icon="chatbubble" dim />
+          <AppTile label={t.messages} color="#34C759" icon="chatbubble" dim />
           <AppTile label="Gmail" color="#EA4335" icon="mail" dim />
-          <AppTile label={APP_NAME} image mark />
+          <AppTile label={s.common.appName} image mark />
           <AppTile label="Keep" color="#FBBC04" icon="bulb" dim />
         </View>
         <View style={styles.hold}>
           <Icon name="hand-left-outline" size={16} color="#1C1C1E" />
           <Text variant="caption" tint="#1C1C1E">
-            Basılı tut
+            {t.hold}
           </Text>
         </View>
       </SheetIn>
@@ -442,26 +400,28 @@ function AndroidGridArt() {
 }
 
 function AndroidPinArt() {
+  const s = useStrings();
+  const t = s.shareGuide.art;
   return (
     <Phone>
       <Animated.View entering={FadeIn.delay(200)} style={styles.pinMenu}>
         <View style={styles.pinHead}>
           <Image source={APP_ICON} style={styles.rowIcon} contentFit="cover" />
           <Text variant="footnote" weight="700" tint="#1C1C1E">
-            {APP_NAME}
+            {s.common.appName}
           </Text>
         </View>
         <View style={styles.pinItem}>
           <Icon name="pin" size={16} color="#1C1C1E" />
           <Text variant="footnote" weight="700" tint="#1C1C1E">
-            Sabitle
+            {t.pin}
           </Text>
           <TapMark size={44} style={{ left: -6, top: -10 }} />
         </View>
         <View style={[styles.pinItem, { opacity: 0.5 }]}>
           <Icon name="information-circle-outline" size={16} color="#1C1C1E" />
           <Text variant="footnote" tint="#1C1C1E">
-            Uygulama bilgisi
+            {t.appInfo}
           </Text>
         </View>
       </Animated.View>

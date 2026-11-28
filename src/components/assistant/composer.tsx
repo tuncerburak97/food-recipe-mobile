@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { IconButton } from '@/components/ui/icon-button';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   value: string;
@@ -15,6 +16,7 @@ interface Props {
 /** A pill-shaped message box with a round send button; grows to a few lines while typing. */
 export function Composer({ value, onChangeText, onSend, disabled }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
   const [focused, setFocused] = useState(false);
   const canSend = value.trim().length > 0 && !disabled;
 
@@ -23,7 +25,7 @@ export function Composer({ value, onChangeText, onSend, disabled }: Props) {
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder="Tarifle ilgili bir şey sor…"
+        placeholder={s.assistant.composer.placeholder}
         placeholderTextColor={colors.textTertiary}
         selectionColor={colors.accent}
         multiline
@@ -31,9 +33,9 @@ export function Composer({ value, onChangeText, onSend, disabled }: Props) {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[styles.input, { color: colors.text }]}
-        accessibilityLabel="Asistana mesaj"
+        accessibilityLabel={s.assistant.composer.label}
       />
-      <IconButton icon="arrow-up" label="Gönder" tone="accent" size={40} disabled={!canSend} onPress={onSend} />
+      <IconButton icon="arrow-up" label={s.common.actions.send} tone="accent" size={40} disabled={!canSend} onPress={onSend} />
     </View>
   );
 }

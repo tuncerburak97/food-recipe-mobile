@@ -1,86 +1,29 @@
+import { getLang, locale, recipeLang, strings, stringsFor, upper, type Lang } from '@/i18n';
 import type { Category, Difficulty, EstimatedKey, Heat, Ingredient, Recipe, Step, Unit } from '@/lib/types';
 
-export const CATEGORY_LABELS: Record<Category, string> = {
-  breakfast: 'Kahvaltı',
-  soup: 'Çorba',
-  salad: 'Salata',
-  main: 'Ana yemek',
-  side: 'Garnitür',
-  appetizer: 'Meze',
-  pasta: 'Makarna',
-  rice: 'Pilav',
-  bread: 'Ekmek',
-  pastry: 'Hamur işi',
-  dessert: 'Tatlı',
-  snack: 'Atıştırmalık',
-  sauce: 'Sos',
-  drink: 'İçecek',
-  other: 'Diğer',
-};
+/**
+ * A table of labels that is always in the app's language: it reads the current dictionary each time,
+ * so `CATEGORY_LABELS[c]` and `Object.entries(...)` keep working after the language changes.
+ */
+function lazy<T extends object>(pick: () => T): T {
+  return new Proxy({} as T, {
+    get: (_, key) => (pick() as Record<PropertyKey, unknown>)[key],
+    has: (_, key) => key in pick(),
+    ownKeys: () => Reflect.ownKeys(pick()),
+    getOwnPropertyDescriptor: (_, key) => {
+      const value = (pick() as Record<PropertyKey, unknown>)[key];
+      return value === undefined ? undefined : { value, enumerable: true, configurable: true };
+    },
+  });
+}
 
-export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  easy: 'Kolay',
-  medium: 'Orta',
-  hard: 'Zor',
-};
+export const CATEGORY_LABELS: Record<Category, string> = lazy(() => strings().common.category);
 
-export const HEAT_LABELS: Record<Heat, string> = {
-  low: 'Kısık ateş',
-  medium_low: 'Orta-kısık ateş',
-  medium: 'Orta ateş',
-  medium_high: 'Orta-yüksek ateş',
-  high: 'Yüksek ateş',
-};
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = lazy(() => strings().common.difficulty);
 
-export const DIETARY_LABELS: Record<string, string> = {
-  vegetarian: 'Vejetaryen',
-  vegan: 'Vegan',
-  gluten_free: 'Glutensiz',
-  dairy_free: 'Laktozsuz',
-  contains_pork: 'Domuz eti içerir',
-  contains_alcohol: 'Alkol içerir',
-  contains_nuts: 'Kuruyemiş içerir',
-  contains_seafood: 'Deniz ürünü içerir',
-  high_protein: 'Yüksek protein',
-};
+export const HEAT_LABELS: Record<Heat, string> = lazy(() => strings().common.heat);
 
-const UNIT_LABELS: Record<Unit, string> = {
-  g: 'gr',
-  kg: 'kg',
-  mg: 'mg',
-  ml: 'ml',
-  l: 'lt',
-  tsp: 'çay kaşığı',
-  dessertspoon: 'tatlı kaşığı',
-  tbsp: 'yemek kaşığı',
-  cup: 'bardak',
-  tea_glass: 'çay bardağı',
-  water_glass: 'su bardağı',
-  bowl: 'kase',
-  piece: 'adet',
-  clove: 'diş',
-  slice: 'dilim',
-  pinch: 'tutam',
-  handful: 'avuç',
-  bunch: 'demet',
-  sprig: 'dal',
-  leaf: 'yaprak',
-  can: 'kutu',
-  jar: 'kavanoz',
-  pack: 'paket',
-  box: 'kutu',
-  bottle: 'şişe',
-  drop: 'damla',
-  stick: 'çubuk',
-  cube: 'küp',
-  // Imperial units are converted (see toMetric); these are only seen without a quantity.
-  oz: 'ons',
-  lb: 'libre',
-  fl_oz: 'sıvı ons',
-  pint: 'pint',
-  quart: 'quart',
-  other: '',
-};
+export const DIETARY_LABELS: Record<string, string> = lazy(() => strings().common.dietary as Record<string, string>);
 
 /**
  * Imperial measures as a Turkish kitchen measures them: grams and millilitres. Newer recipes are
@@ -114,34 +57,45 @@ function toMetric(ing: Ingredient): Ingredient {
   };
 }
 
-/** The unit as a Turkish cook says it. "cup" is a coffee cup (fincan) in Turkish recipes, a cup elsewhere. */
-function unitLabel(ing: Ingredient): string {
+/**
+ * The unit as a cook says it, in the language the recipe is written in. In Turkish recipes "cup" is
+ * a coffee cup (fincan) when the cook wrote so, a glass otherwise.
+ */
+function unitLabel(ing: Ingredient, lang: Lang): string {
   if (!ing.unit || ing.unit === 'other') return ing.unit_text ?? '';
-  if (ing.unit === 'cup') return /fincan/i.test(ing.unit_text ?? '') ? 'fincan' : 'bardak';
-  return UNIT_LABELS[ing.unit];
+  if (lang === 'tr' && ing.unit === 'cup') return /fincan/i.test(ing.unit_text ?? '') ? 'fincan' : 'bardak';
+  const labels: Record<Unit, string> = stringsFor(lang).common.unit;
+  return labels[ing.unit];
 }
 
 const FRACTIONS: Record<string, string> = { '0.25': '¼', '0.50': '½', '0.75': '¾', '0.33': '⅓', '0.67': '⅔' }; // keys match toFixed(2)
 
-function formatNumber(n: number): string {
+function formatNumber(n: number, lang: Lang = getLang()): string {
   const whole = Math.floor(n);
   const frac = (n - whole).toFixed(2);
   if (FRACTIONS[frac]) return whole > 0 ? `${whole}${FRACTIONS[frac]}` : FRACTIONS[frac];
-  return Number.isInteger(n) ? String(n) : n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+  return Number.isInteger(n) ? String(n) : n.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 2 });
 }
 
-/** "500 gr", "2–3 yemek kaşığı", "½ su bardağı" or "Göz kararı". */
-export function formatAmount(input: Ingredient): string {
-  const ing = toMetric(input);
+/**
+ * "500 gr", "2–3 yemek kaşığı", "½ su bardağı" or "Göz kararı"; "2 cups", "8 oz" or "To taste" for a
+ * recipe written in English. `lang` is the language of the recipe the ingredient belongs to (see
+ * `recipeLang`); without it the app's own language is used.
+ */
+export function formatAmount(input: Ingredient, lang: Lang = getLang()): string {
+  // A recipe in English keeps the measures its cook wrote; a Turkish one reads in grams and millilitres.
+  const ing = lang === 'tr' ? toMetric(input) : input;
   if (ing.quantity == null) {
-    // Without a number the words as written read best ("bir tutam"); translated recipes write them in Turkish.
-    const unit = ing.unit_text || unitLabel(ing);
+    // Without a number the words as written read best ("bir tutam", "a pinch").
+    const unit = ing.unit_text || unitLabel(ing, lang);
     if (unit) return unit;
-    return ing.to_taste ? 'Göz kararı' : '';
+    return ing.to_taste ? stringsFor(lang).common.format.toTaste : '';
   }
   const qty =
-    ing.quantity_max != null ? `${formatNumber(ing.quantity)}–${formatNumber(ing.quantity_max)}` : formatNumber(ing.quantity);
-  const unit = unitLabel(ing);
+    ing.quantity_max != null
+      ? `${formatNumber(ing.quantity, lang)}–${formatNumber(ing.quantity_max, lang)}`
+      : formatNumber(ing.quantity, lang);
+  const unit = unitLabel(ing, lang);
   return unit ? `${qty} ${unit}` : qty;
 }
 
@@ -151,54 +105,36 @@ export function videoClock(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  en: 'İngilizce',
-  de: 'Almanca',
-  fr: 'Fransızca',
-  es: 'İspanyolca',
-  it: 'İtalyanca',
-  pt: 'Portekizce',
-  nl: 'Felemenkçe',
-  ru: 'Rusça',
-  uk: 'Ukraynaca',
-  pl: 'Lehçe',
-  el: 'Yunanca',
-  ar: 'Arapça',
-  fa: 'Farsça',
-  az: 'Azerice',
-  ka: 'Gürcüce',
-  hi: 'Hintçe',
-  ur: 'Urduca',
-  ja: 'Japonca',
-  ko: 'Korece',
-  zh: 'Çince',
-  th: 'Tayca',
-  vi: 'Vietnamca',
-  id: 'Endonezce',
-  sv: 'İsveççe',
-  ro: 'Romence',
-  bg: 'Bulgarca',
-  he: 'İbranice',
-};
-
 /**
  * One quiet line for a recipe written from a source in another language:
- * "İngilizce videodan çevrildi · ölçüler Türk mutfağına uyarlandı". Null for Turkish recipes.
+ * "İngilizce videodan çevrildi · ölçüler Türk mutfağına uyarlandı". Null when the recipe is in the
+ * language of its source (a Turkish video in Turkish, an English one in English).
  */
 export function translatedLine(recipe: Recipe, fromVideo: boolean): string | null {
-  const lang = (recipe.language ?? '').trim().toLocaleLowerCase('en-US');
-  if (!recipe.is_recipe || !lang || /^(tr|turk|türk)/.test(lang)) return null;
-  const code = lang.split(/[-_]/)[0];
-  const source = fromVideo ? 'videodan' : 'tariften';
-  const name = code.length === 2 ? LANGUAGE_NAMES[code] : undefined;
-  return `${name ? `${name} ${source}` : `Yabancı dildeki ${source}`} çevrildi · ölçüler Türk mutfağına uyarlandı`;
+  const source = (recipe.language ?? '').trim().toLowerCase();
+  if (!recipe.is_recipe || !source) return null;
+  const code = /^(tr|turk|türk)/.test(source) ? 'tr' : /^(en|eng)/.test(source) ? 'en' : source.split(/[-_]/)[0];
+  const written = recipeLang(recipe);
+  if (code === written) return null;
+  const c = strings().common;
+  const name = code.length === 2 ? (c.languages as Record<string, string>)[code] : undefined;
+  const head = name
+    ? fromVideo
+      ? c.translated.fromVideo(name)
+      : c.translated.fromRecipe(name)
+    : fromVideo
+      ? c.translated.fromForeignVideo
+      : c.translated.fromForeignRecipe;
+  // Only a recipe written in Turkish has its measures converted to a Turkish kitchen's.
+  return written === 'tr' ? `${head} · ${c.translated.measuresAdapted}` : head;
 }
 
 export function formatMinutes(min: number): string {
-  if (min < 60) return `${min} dk`;
+  const f = strings().common.format;
+  if (min < 60) return f.minutes(min);
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return m ? `${h} saat ${m} dk` : `${h} saat`;
+  return m ? f.hoursMinutes(h, m) : f.hours(h);
 }
 
 export function isEstimated(recipe: Recipe, key: EstimatedKey): boolean {
@@ -209,13 +145,13 @@ export function isEstimated(recipe: Recipe, key: EstimatedKey): boolean {
 export function timeLabel(recipe: Recipe): string | null {
   const min = totalMinutes(recipe);
   if (min == null) return null;
-  return isEstimated(recipe, 'total_minutes') ? `yaklaşık ${formatMinutes(min)}` : formatMinutes(min);
+  return isEstimated(recipe, 'total_minutes') ? strings().common.words.approx(formatMinutes(min)) : formatMinutes(min);
 }
 
 export function servingsLabel(recipe: Recipe): string | null {
   const s = servingsText(recipe);
   if (!s) return null;
-  return isEstimated(recipe, 'servings') ? `yaklaşık ${s}` : s;
+  return isEstimated(recipe, 'servings') ? strings().common.words.approx(s) : s;
 }
 
 export function difficultyLabel(recipe: Recipe): string | null {
@@ -236,7 +172,7 @@ export function totalMinutes(recipe: Recipe): number | null {
 }
 
 export function servingsText(recipe: Recipe): string | null {
-  if (recipe.servings.amount) return `${formatNumber(recipe.servings.amount)} kişilik`;
+  if (recipe.servings.amount) return strings().common.format.servings(formatNumber(recipe.servings.amount));
   return recipe.servings.text;
 }
 
@@ -244,29 +180,32 @@ export function ingredientCount(recipe: Recipe): number {
   return recipe.ingredient_groups.reduce((n, g) => n + g.ingredients.length, 0);
 }
 
-/** 15420 -> "15,4B", 482113 -> "482B", 1250000 -> "1,3Mn" */
+/** 15420 -> "15,4B", 482113 -> "482B", 1250000 -> "1,3Mn" ("15.4K", "482K", "1.3M" in English) */
 export function compactNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}Mn`;
-  if (n >= 1_000) return `${(n / 1_000).toLocaleString('tr-TR', { maximumFractionDigits: n >= 100_000 ? 0 : 1 })}B`;
+  const f = strings().common.format;
+  if (n >= 1_000_000) return f.millions((n / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 }));
+  if (n >= 1_000) return f.thousands((n / 1_000).toLocaleString(locale(), { maximumFractionDigits: n >= 100_000 ? 0 : 1 }));
   return String(n);
 }
 
 export function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.round(diff / 60_000);
-  if (min < 1) return 'şimdi';
-  if (min < 60) return `${min} dk önce`;
+  const f = strings().common.format;
+  if (min < 1) return f.now;
+  if (min < 60) return f.minutesAgo(min);
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} saat önce`;
+  if (h < 24) return f.hoursAgo(h);
   const d = Math.round(h / 24);
-  if (d < 7) return `${d} gün önce`;
+  if (d < 7) return f.daysAgo(d);
   const w = Math.round(d / 7);
-  if (w < 5) return `${w} hafta önce`;
-  return new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  if (w < 5) return f.weeksAgo(w);
+  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 }
 
-export function capitalize(s: string): string {
-  return s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s;
+/** First letter in capitals, by the rules of `lang` (pass `recipeLang(recipe)` for a recipe's own words). */
+export function capitalize(s: string, lang: Lang = getLang()): string {
+  return s ? upper(s.charAt(0), lang) + s.slice(1) : s;
 }
 
 export function initials(name: string): string {
@@ -274,14 +213,16 @@ export function initials(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p.charAt(0).toLocaleUpperCase('tr-TR'))
+    .map((p) => upper(p.charAt(0)))
     .join('');
 }
 
-/** Lowercased, accent-folded text for search. */
+/** Lowercased, accent-folded text for search (Turkish and English words alike). */
 export function searchKey(s: string): string {
   return s
-    .toLocaleLowerCase('tr-TR')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
+    .toLowerCase()
     .replace(/ı/g, 'i')
     .replace(/ğ/g, 'g')
     .replace(/ü/g, 'u')
@@ -295,7 +236,7 @@ export function stepHints(recipe: Recipe, step: Step): string[] {
   const out: string[] = [];
   if (step.duration_minutes != null) {
     const t = formatMinutes(step.duration_minutes);
-    out.push(isEstimated(recipe, 'step_durations') ? `yaklaşık ${t}` : t);
+    out.push(isEstimated(recipe, 'step_durations') ? strings().common.words.approx(t) : t);
   }
   if (step.temperature_c != null) out.push(`${step.temperature_c}°C`);
   if (step.heat) out.push(HEAT_LABELS[step.heat]);
@@ -319,7 +260,10 @@ export function scaleIngredient(ing: Ingredient, factor: number): Ingredient {
   };
 }
 
-/** Turkish uppercase that does not depend on the JS engine's locale data ("pazartesi" -> "PAZARTESİ"). */
+/**
+ * Capitals for an overline, in the app's language: Turkish capitals when the app is in Turkish
+ * ("pazartesi" -> "PAZARTESİ"), plain ones in English. The name is from when the app was Turkish only.
+ */
 export function upperTr(s: string): string {
-  return s.replace(/i/g, 'İ').replace(/ı/g, 'I').toUpperCase();
+  return upper(s);
 }

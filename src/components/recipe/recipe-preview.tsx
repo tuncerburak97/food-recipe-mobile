@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { categoryLabel } from '@/constants/categories';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, useStrings } from '@/i18n';
 import { ingredientCount, upperTr } from '@/lib/format';
 import type { RecipeEntry } from '@/lib/types';
 
@@ -48,6 +49,8 @@ interface Props {
 export function RecipePreview({ entry, player, banner, footer }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.recipe;
   const [tab, setTab] = useState<Tab>('ingredients');
   const [servings, setServings] = useState<number | null>(null);
   const { recipe, source } = entry;
@@ -97,17 +100,17 @@ export function RecipePreview({ entry, player, banner, footer }: Props) {
                 first
                 leading={<Avatar name={creator} uri={source.ownerAvatarUrl} size={38} />}
                 title={creator}
-                subtitle={`@${source.ownerUsername}${source.ownerVerified ? ' · Onaylı hesap' : ''}`}
+                subtitle={`@${source.ownerUsername}${source.ownerVerified ? ` · ${s.browse.creator.verified}` : ''}`}
               />
             </ListGroup>
           ) : null}
 
           <SegmentedControl
-            label="Tarif bölümü"
+            label={t.tabs.label}
             segments={[
-              { value: 'ingredients' as Tab, label: 'Malzemeler' },
-              ...(hasSteps ? [{ value: 'steps' as Tab, label: 'Yapılışı' }] : []),
-              ...(hasNotes ? [{ value: 'notes' as Tab, label: 'İpuçları' }] : []),
+              { value: 'ingredients' as Tab, label: t.tabs.ingredients },
+              ...(hasSteps ? [{ value: 'steps' as Tab, label: t.tabs.method }] : []),
+              ...(hasNotes ? [{ value: 'notes' as Tab, label: t.tabs.tips }] : []),
             ]}
             value={tab}
             onChange={setTab}
@@ -118,21 +121,21 @@ export function RecipePreview({ entry, player, banner, footer }: Props) {
               {people != null && (
                 <View style={[styles.servings, { borderColor: colors.border }]}>
                   <View style={styles.flex}>
-                    <Text variant="headline">Kaç kişilik?</Text>
+                    <Text variant="headline">{t.servingsQuestion}</Text>
                     <Text variant="footnote" color="textSecondary">
-                      {ingredientCount(recipe)} malzeme
+                      {s.common.words.ingredients(ingredientCount(recipe))}
                     </Text>
                   </View>
                   <ServingsStepper value={people} onChange={setServings} />
                 </View>
               )}
-              <IngredientChecklist groups={recipe.ingredient_groups} factor={factor} />
+              <IngredientChecklist groups={recipe.ingredient_groups} factor={factor} lang={recipeLang(recipe)} />
             </View>
           )}
           {tab === 'steps' && (
             <View style={styles.tab}>
               <Text variant="footnote" color="textSecondary">
-                {recipe.steps.length} adım
+                {s.common.words.steps(recipe.steps.length)}
               </Text>
               <StepList recipe={recipe} />
             </View>

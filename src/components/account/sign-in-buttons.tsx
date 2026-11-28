@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { useAppConfig } from '@/lib/access';
 import { describeError } from '@/lib/api';
 import { appleAvailable, googleAvailable, signInWithApple, signInWithGoogle, SignInError, type Provider } from '@/lib/social-auth';
@@ -20,6 +21,8 @@ import { showToast } from '@/store/toast';
  */
 export function SignInButtons({ onDone }: { onDone?: (res: SignInResult) => void }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.account.signIn;
   const config = useAppConfig();
   const { signIn } = useSession();
   const [busy, setBusy] = useState<Provider | null>(null);
@@ -35,12 +38,12 @@ export function SignInButtons({ onDone }: { onDone?: (res: SignInResult) => void
       const res = await signIn(token);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast({
-        title: res.user.name ? `Hoş geldin ${res.user.name.split(' ')[0]}` : 'Giriş yapıldı',
-        message: res.merged ? 'Bu telefondaki tariflerin hesabına taşındı.' : 'Defterin artık hesabında, kaybolmaz.',
+        title: res.user.name ? t.welcome(res.user.name.split(' ')[0]) : t.done,
+        message: res.merged ? t.merged : t.kept,
       });
       onDone?.(res);
     } catch (e) {
-      if (e instanceof SignInError) Alert.alert('Giriş yapılamadı', e.message);
+      if (e instanceof SignInError) Alert.alert(t.failedTitle, e.message);
       else Alert.alert(describeError(e).title, describeError(e).message);
     } finally {
       setBusy(null);
@@ -52,7 +55,7 @@ export function SignInButtons({ onDone }: { onDone?: (res: SignInResult) => void
       <View style={[styles.note, { backgroundColor: colors.surfaceMuted }]}>
         <Icon name="information-circle-outline" size={18} color={colors.textSecondary} />
         <Text variant="subhead" color="textSecondary" style={styles.flex}>
-          Giriş bu sürümde henüz açık değil. Uygulamayı güncelledikten sonra tekrar dene.
+          {t.unavailable}
         </Text>
       </View>
     );
@@ -61,10 +64,10 @@ export function SignInButtons({ onDone }: { onDone?: (res: SignInResult) => void
   return (
     <View style={styles.wrap}>
       {apple ? (
-        <Button title="Apple ile giriş yap" icon="logo-apple" variant="dark" loading={busy === 'apple'} disabled={busy === 'google'} onPress={() => run('apple')} />
+        <Button title={t.apple} icon="logo-apple" variant="dark" loading={busy === 'apple'} disabled={busy === 'google'} onPress={() => run('apple')} />
       ) : null}
       {google ? (
-        <Button title="Google ile devam et" icon="logo-google" variant="outline" loading={busy === 'google'} disabled={busy === 'apple'} onPress={() => run('google')} />
+        <Button title={t.google} icon="logo-google" variant="outline" loading={busy === 'google'} disabled={busy === 'apple'} onPress={() => run('google')} />
       ) : null}
     </View>
   );

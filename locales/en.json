@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Tarif Defteri",
+    "NSMicrophoneUsageDescription": "The microphone is needed so you can tell a recipe out loud and give voice commands while cooking.",
+    "NSSpeechRecognitionUsageDescription": "Speech recognition is needed to turn your voice commands into text.",
+    "NSPhotoLibraryUsageDescription": "Access to your photos is needed so you can add a photo of what you cooked to your journal.",
+    "NSCameraUsageDescription": "The camera is needed so you can take a photo of what you cooked."
+  },
+  "android": {
+    "app_name": "Tarif Defteri"
+  }
+}

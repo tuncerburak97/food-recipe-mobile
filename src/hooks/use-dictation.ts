@@ -2,6 +2,7 @@ import type { RecordingOptions } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 
+import { getLang, strings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { transcribeAudio } from '@/lib/transcribe';
 import { audio, recognizer, type AudioLib } from '@/lib/voice/native';
@@ -9,8 +10,11 @@ import { audio, recognizer, type AudioLib } from '@/lib/voice/native';
 export type DictationMode = 'native' | 'record' | 'none';
 export type DictationPhase = 'idle' | 'listening' | 'transcribing';
 
-/** Words the recognizer should expect in a recipe app. */
-const HINTS = ['tarif', 'pilav', 'bulgur', 'pirinç', 'mercimek', 'tavuk', 'kıyma', 'börek', 'çorba', 'tatlı', 'dolabım', 'alışveriş listesi', 'yapay zeka şefi'];
+/** Words the recognizer should expect in a recipe app, in the language the app (and so the user) speaks. */
+const hints = () => strings().agent.dictation.hints;
+
+/** The language to listen in: the app's. */
+const speechLocale = () => (getLang() === 'tr' ? 'tr-TR' : 'en-US');
 
 const RECORD_MAX_MS = 15_000;
 
@@ -27,10 +31,13 @@ function detectMode(): DictationMode {
   return audio() ? 'record' : 'none';
 }
 
-function askForSettings(what: string) {
-  Alert.alert(`${what} izni gerekiyor`, 'Sesle sorabilmen için Ayarlar’dan izin vermen gerekiyor.', [
-    { text: 'Vazgeç', style: 'cancel' },
-    { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
+/** `speech`: the OS recognizer was refused too, not only the microphone. */
+function askForSettings(speech = false) {
+  const s = strings();
+  const t = s.agent.dictation;
+  Alert.alert(speech ? t.micAndSpeechTitle : t.micTitle, t.permissionMessage, [
+    { text: s.common.actions.cancel, style: 'cancel' },
+    { text: s.common.actions.openSettings, onPress: () => Linking.openSettings() },
   ]);
 }
 
@@ -79,7 +86,7 @@ export function useDictation({ onPartial, onFinal }: Options) {
       R.addListener('volumechange', (e) => setLevel(Math.max(0, Math.min(1, (e.value + 2) / 12)))),
       R.addListener('error', (e) => {
         if (e.error !== 'aborted' && e.error !== 'no-speech' && e.error !== 'speech-timeout') {
-          if (e.error === 'not-allowed') askForSettings('Mikrofon');
+          if (e.error === 'not-allowed') askForSettings();
         }
       }),
       R.addListener('end', () => {
@@ -109,10 +116,10 @@ export function useDictation({ onPartial, onFinal }: Options) {
     try {
       const uri = await rec.stop();
       if (cancelled.current || !uri) return;
-      const { text } = await transcribeAudio(uri, { prompt: HINTS.join(', '), timeoutMs: 30_000 });
+      const { text } = await transcribeAudio(uri, { language: getLang(), prompt: hints().join(', '), timeoutMs: 30_000 });
       if (text.trim() && !cancelled.current) cb.current.onFinal(text.trim());
     } catch (e) {
-      if (!cancelled.current) Alert.alert(describeError(e).title, 'Sesini yazıya çeviremedim. Tekrar dener misin?');
+      if (!cancelled.current) Alert.alert(describeError(e).title, strings().agent.dictation.failed);
     } finally {
       setPhase('idle');
     }
@@ -128,15 +135,15 @@ export function useDictation({ onPartial, onFinal }: Options) {
       try {
         const p = await R.requestPermissionsAsync();
         if (!p.granted) {
-          askForSettings('Mikrofon ve konuşma tanıma');
+          askForSettings(true);
           return;
         }
         R.start({
-          lang: 'tr-TR',
+          lang: speechLocale(),
           interimResults: true,
           continuous: false,
           addsPunctuation: true,
-          contextualStrings: HINTS,
+          contextualStrings: hints(),
           volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
         });
         setPhase('listening');
@@ -150,7 +157,7 @@ export function useDictation({ onPartial, onFinal }: Options) {
       if (!A || !recorder.current) return;
       const p = await A.requestRecordingPermissionsAsync();
       if (!p.granted) {
-        askForSettings('Mikrofon');
+        askForSettings();
         return;
       }
       try {

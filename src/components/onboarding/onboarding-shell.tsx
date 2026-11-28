@@ -8,6 +8,7 @@ import { ProgressBar } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding, TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 /** Height of the top bar below the safe area; question pages pad their content by this much. */
 export const TOP_BAR_HEIGHT = 64;
@@ -26,12 +27,13 @@ interface TopBarProps {
 export function TopBar({ progress, step, total, onBack, onSkip }: TopBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const spoken = step && total ? `Soru ${step} / ${total}` : 'İlerleme';
+  const t = useStrings().onboarding.topBar;
+  const spoken = step && total ? t.question(step, total) : t.progress;
 
   return (
     <View style={[styles.bar, { paddingTop: insets.top, height: insets.top + TOP_BAR_HEIGHT, backgroundColor: colors.surface }]}>
       <View style={styles.side}>
-        {onBack ? <IconButton icon="chevron-back" label="Önceki soru" tone="muted" onPress={onBack} /> : null}
+        {onBack ? <IconButton icon="chevron-back" label={t.back} tone="muted" onPress={onBack} /> : null}
       </View>
       <ProgressBar value={Math.max(0.04, progress)} label={spoken} style={styles.track} />
       <View style={[styles.side, styles.sideEnd]}>
@@ -40,11 +42,11 @@ export function TopBar({ progress, step, total, onBack, onSkip }: TopBarProps) {
             onPress={onSkip}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Geç"
-            accessibilityHint="Bu soruyu boş bırakıp sonrakine geçer"
+            accessibilityLabel={t.skip}
+            accessibilityHint={t.skipHint}
             style={({ pressed }) => [styles.skip, pressed && { backgroundColor: colors.surfaceMuted }]}>
             <Text variant="headline" color="textSecondary">
-              Geç
+              {t.skip}
             </Text>
           </Pressable>
         ) : null}

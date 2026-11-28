@@ -7,6 +7,7 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { CATEGORY_LABELS, formatMinutes, servingsText, totalMinutes, upperTr } from '@/lib/format';
 import { useKitchenBadge } from '@/lib/kitchen';
 import type { RecipeEntry } from '@/lib/types';
@@ -22,13 +23,14 @@ export const RECIPE_ROW_PHOTO = 80;
  */
 export function RecipeListCard({ entry, mine }: { entry: RecipeEntry; mine?: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const { recipe } = entry;
   const minutes = totalMinutes(recipe);
   const category = CATEGORY_LABELS[recipe.category];
-  const facts = [minutes != null ? formatMinutes(minutes) : null, servingsText(recipe), mine && entry.source ? 'Tariflerimde' : null]
+  const facts = [minutes != null ? formatMinutes(minutes) : null, servingsText(recipe), mine && entry.source ? s.recipe.inMyRecipes : null]
     .filter(Boolean)
     .join(' · ');
-  const from = entry.origin === 'ai' ? 'Sana özel hazırlandı' : entry.source ? `@${entry.source.ownerUsername}` : null;
+  const from = entry.origin === 'ai' ? s.recipe.madeForYouLine : entry.source ? `@${entry.source.ownerUsername}` : null;
   const badge = useKitchenBadge(entry.id);
 
   return (
@@ -36,7 +38,7 @@ export function RecipeListCard({ entry, mine }: { entry: RecipeEntry; mine?: boo
       onPress={() => router.push(`/recipe/${entry.id}`)}
       accessibilityRole="button"
       accessibilityLabel={[recipe.title, category, facts, from, badge?.label].filter(Boolean).join(', ')}
-      accessibilityHint="Tarifi açar"
+      accessibilityHint={s.browse.openRecipeHint}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}>
       <View style={[styles.photo, { backgroundColor: colors.peach }]}>
         <RecipeImage uri={entry.imageUrl} style={StyleSheet.absoluteFill} placeholderSize={30} recyclingKey={entry.id} />

@@ -1,4 +1,5 @@
 import { VoiceCard } from '@/components/voice/voice-card';
+import { lower, stringsFor, useStrings } from '@/i18n';
 import type { RecipeEntry, RecipeVoice } from '@/lib/types';
 import { lengthLabel, voiceAudioSource } from '@/lib/voice-recipe';
 
@@ -11,9 +12,16 @@ export function VoiceMemo({ entry }: { entry: RecipeEntry }) {
   return <Memo key={entry.voice.url} voice={entry.voice} />;
 }
 
+/** The user told the recipe themselves: the teller is "Ben" or "Me", whichever language it was saved in. */
+function isSelf(teller: string | null | undefined): boolean {
+  const name = teller?.trim();
+  if (!name) return false;
+  return lower(name, 'tr') === stringsFor('tr').recipe.voice.self || lower(name, 'en') === stringsFor('en').recipe.voice.self;
+}
+
 function Memo({ voice }: { voice: RecipeVoice }) {
-  const self = voice.teller?.trim().toLocaleLowerCase('tr-TR') === 'ben';
-  const what = self ? 'Tarifi anlattığın kayıt' : voice.teller ? 'Tarifi onun sesinden dinle' : 'Tarifin anlatıldığı kayıt';
+  const t = useStrings().recipe.voice;
+  const what = isSelf(voice.teller) ? t.ownRecording : voice.teller ? t.theirVoice : t.recording;
   return (
     <VoiceCard
       teller={voice.teller}

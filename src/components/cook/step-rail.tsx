@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 /** Diameter of a stop. */
 const DOT = 32;
@@ -30,6 +31,8 @@ interface Props {
  */
 export function StepRail({ steps, done, page, onOpen }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.cook.rail;
   const scroll = useRef<ScrollViewInstance>(null);
   const total = steps.length;
 
@@ -38,8 +41,8 @@ export function StepRail({ steps, done, page, onOpen }: Props) {
     scroll.current?.scrollTo({ x: Math.max(0, (page - 2) * ITEM), animated: true });
   }, [page]);
 
-  const where = page === 0 ? 'Hazırlık' : page > total ? 'Bitti' : `Adım ${page}/${total}`;
-  const detail = page === 0 ? `${total} adım` : page > total ? `${done.length}/${total} adım tamamlandı` : `${done.length} tamamlandı`;
+  const where = page === 0 ? t.prep : page > total ? t.finished : t.stepOf(page, total);
+  const detail = page === 0 ? s.common.words.steps(total) : page > total ? t.stepsDone(done.length, total) : t.doneCount(done.length);
 
   return (
     <View style={[styles.wrap, { borderBottomColor: colors.border }]}>
@@ -51,7 +54,7 @@ export function StepRail({ steps, done, page, onOpen }: Props) {
       </Text>
       <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.row}>
         <Stop
-          label="Hazırlık"
+          label={t.prep}
           icon="basket-outline"
           current={page === 0}
           done={page > 0}
@@ -64,7 +67,7 @@ export function StepRail({ steps, done, page, onOpen }: Props) {
           return (
             <Stop
               key={order}
-              label={`Adım ${at}`}
+              label={s.cook.step(at)}
               number={at}
               current={page === at}
               done={done.includes(order)}
@@ -101,6 +104,7 @@ function Stop({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const t = useStrings().cook.rail;
   const look = done
     ? { backgroundColor: colors.accentStrong, borderColor: colors.accentStrong, borderWidth: 2 }
     : current
@@ -113,7 +117,7 @@ function Stop({
       onPress={onPress}
       hitSlop={{ top: 6, bottom: 6 }}
       accessibilityRole="button"
-      accessibilityLabel={`${label}${done ? ', tamamlandı' : ''}${current ? ', şu an buradasın' : ''}`}
+      accessibilityLabel={t.stopA11y(label, done, current)}
       accessibilityState={{ selected: current }}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
       {lineIn != null && <View style={[styles.line, styles.lineIn, { backgroundColor: lineIn ? colors.accent : colors.border }]} />}

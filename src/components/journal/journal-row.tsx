@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { dayLabel, photoSource, ratingLabel, type CookLog } from '@/lib/journal';
 
 /**
@@ -16,6 +17,7 @@ import { dayLabel, photoSource, ratingLabel, type CookLog } from '@/lib/journal'
  */
 export function JournalRow({ log, onMenu, showTitle = true }: { log: CookLog; onMenu: (log: CookLog) => void; showTitle?: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const verdict = ratingLabel(log.rating);
   const facts = [dayLabel(log.cookedAt), verdict].filter(Boolean).join(' · ');
   const openable = !!log.entryId;
@@ -28,8 +30,8 @@ export function JournalRow({ log, onMenu, showTitle = true }: { log: CookLog; on
         delayLongPress={350}
         accessibilityRole="button"
         accessibilityLabel={[log.recipeTitle, facts, log.note].filter(Boolean).join(', ')}
-        accessibilityHint={openable ? 'Tarifi açar' : 'Bu tarif artık kitabında yok'}
-        accessibilityActions={[{ name: 'longpress', label: 'Seçenekler' }]}
+        accessibilityHint={openable ? s.journal.row.openHint : s.journal.row.goneHint}
+        accessibilityActions={[{ name: 'longpress', label: s.journal.row.options }]}
         onAccessibilityAction={() => onMenu(log)}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.surfaceMuted }]}>
         <View style={[styles.photo, { backgroundColor: colors.peach }]}>
@@ -55,7 +57,7 @@ export function JournalRow({ log, onMenu, showTitle = true }: { log: CookLog; on
           ) : null}
         </View>
       </Pressable>
-      <IconButton icon="ellipsis-horizontal" label="Seçenekler" tone="muted" size={40} onPress={() => onMenu(log)} style={styles.more} />
+      <IconButton icon="ellipsis-horizontal" label={s.journal.row.options} tone="muted" size={40} onPress={() => onMenu(log)} style={styles.more} />
     </View>
   );
 }

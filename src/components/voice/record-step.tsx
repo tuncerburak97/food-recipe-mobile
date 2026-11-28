@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { videoClock } from '@/lib/format';
 import { MAX_RECORDING_SEC, MIN_RECORDING_SEC, lengthLabel } from '@/lib/voice-recipe';
 
@@ -26,6 +27,8 @@ interface Props {
  */
 export function RecordStep({ rec, onToggle, tooShort }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.voiceRecipe.record;
 
   if (rec.permission === 'blocked') {
     const web = Platform.OS === 'web';
@@ -33,30 +36,25 @@ export function RecordStep({ rec, onToggle, tooShort }: Props) {
       <EmptyState
         icon="mic-off-outline"
         tone="warning"
-        title="Mikrofon izni kapalı"
-        message={
-          web
-            ? 'Tarayıcının adres çubuğundan bu siteye mikrofon izni ver, sonra tekrar dene.'
-            : 'Tarifi kaydedebilmek için Ayarlar’dan Tarif Defteri’ne mikrofon izni ver. Sonra buraya dön.'
-        }>
+        title={t.blocked.title}
+        message={web ? t.blocked.web : t.blocked.native}>
         {web ? (
-          <Button title="Tekrar dene" icon="refresh" variant="secondary" onPress={rec.requestPermission} />
+          <Button title={s.common.actions.retry} icon="refresh" variant="secondary" onPress={rec.requestPermission} />
         ) : (
-          <Button title="Ayarları aç" icon="settings-outline" variant="secondary" onPress={() => Linking.openSettings()} />
+          <Button title={s.common.actions.openSettings} icon="settings-outline" variant="secondary" onPress={() => Linking.openSettings()} />
         )}
       </EmptyState>
     );
   }
 
-  const status =
-    rec.phase === 'recording' ? 'Kaydediliyor' : rec.phase === 'paused' ? 'Duraklatıldı' : 'Hazır olunca kayda başla';
+  const status = rec.phase === 'recording' ? t.recording : rec.phase === 'paused' ? t.paused : t.ready;
 
   return (
     <View style={styles.body}>
       <View style={[styles.tip, { backgroundColor: colors.surfaceMuted }]}>
         <Icon name="bulb-outline" size={18} color={colors.text} style={styles.tipIcon} />
         <Text variant="callout" style={styles.flex}>
-          Malzemeleri ve miktarlarını söylemesini iste. “Bir çay bardağı”, “göz kararı” gibi ölçüler de olur.
+          {t.tip}
         </Text>
       </View>
 
@@ -75,7 +73,7 @@ export function RecordStep({ rec, onToggle, tooShort }: Props) {
           variant="numeral"
           align="center"
           color={rec.phase === 'idle' ? 'textTertiary' : 'text'}
-          accessibilityLabel={`Kayıt süresi ${rec.seconds >= 1 ? lengthLabel(rec.seconds) : 'sıfır'}`}>
+          accessibilityLabel={t.time(rec.seconds >= 1 ? lengthLabel(rec.seconds) : t.zero)}>
           {videoClock(rec.seconds)}
         </Text>
         <LevelMeter levels={rec.levels} active={rec.phase === 'recording'} />
@@ -84,20 +82,20 @@ export function RecordStep({ rec, onToggle, tooShort }: Props) {
 
       {tooShort ? (
         <Notice icon="time-outline" tone="warning">
-          {`Kayıt çok kısa. Tarifi baştan sona anlatmasını iste; en az ${MIN_RECORDING_SEC} saniye.`}
+          {t.tooShort(MIN_RECORDING_SEC)}
         </Notice>
       ) : null}
       {rec.limitReached ? (
-        <Notice icon="time-outline">{`${MAX_RECORDING_SEC / 60} dakikaya ulaştın. Kaydı “Bitir” ile tamamlayabilirsin.`}</Notice>
+        <Notice icon="time-outline">{t.limit(MAX_RECORDING_SEC / 60)}</Notice>
       ) : null}
       {rec.refused && rec.permission === 'ask' ? (
         <Notice icon="mic-off-outline" tone="warning">
-          Kayıt için mikrofon izni gerekiyor. Mikrofona tekrar dokunup izin verebilirsin.
+          {t.needsPermission}
         </Notice>
       ) : null}
       {rec.failed ? (
         <Notice icon="alert-circle-outline" tone="danger">
-          Mikrofon açılamadı. Başka bir uygulama kullanıyor olabilir; onu kapatıp tekrar dene.
+          {t.micFailed}
         </Notice>
       ) : null}
     </View>

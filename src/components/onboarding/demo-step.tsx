@@ -26,6 +26,7 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { getLang, recipeLang, useLang, useStrings } from '@/i18n';
 import { useAppConfig } from '@/lib/access';
 import { api } from '@/lib/api';
 import { ingredientCount, upperTr } from '@/lib/format';
@@ -34,19 +35,21 @@ import type { RecipeEntry } from '@/lib/types';
 const SAMPLES = 3;
 /** The "working" moment lasts at least this long, so each stage can be read (ms). */
 const STAGE_MS = 850;
-const STAGES = ['Video izleniyor', 'Videoda anlatılanlar dinleniyor', 'Malzemeler ayıklanıyor', 'Adımlar yazılıyor'];
 
 type Phase = 'pick' | 'working' | 'done';
 
 /**
  * Videos from Instagram that already have a good recipe. The ones the server names (links or
- * shortcodes, in its order) come first; the rest are Turkish first, with enough ingredients.
+ * shortcodes, in its order) come first; the rest have enough ingredients, and those written in the
+ * app's language, from a video in that language, lead.
  */
 function pickSamples(items: RecipeEntry[], wanted: string[]): RecipeEntry[] {
   const usable = items.filter((e) => e.origin === 'instagram' && e.source?.shortcode && e.imageUrl);
   const named = wanted.map((w) => usable.find((e) => w.includes(e.source!.shortcode))).filter((e): e is RecipeEntry => e != null);
   const good = usable.filter((e) => !named.includes(e) && ingredientCount(e.recipe) >= 5);
-  const ranked = [...named, ...good.filter((e) => e.recipe.language === 'tr'), ...good.filter((e) => e.recipe.language !== 'tr')];
+  const lang = getLang();
+  const fit = (e: RecipeEntry) => (recipeLang(e.recipe) === lang ? 2 : 0) + (e.recipe.language === lang ? 1 : 0);
+  const ranked = [...named, ...[3, 2, 1, 0].flatMap((n) => good.filter((e) => fit(e) === n))];
   // One video per account first, so the samples look like different creators.
   const owners = new Set<string>();
   const varied = ranked.filter((e) => {
@@ -66,8 +69,9 @@ function pickSamples(items: RecipeEntry[], wanted: string[]): RecipeEntry[] {
 export function useDemoSamples(enabled: boolean) {
   const { demo } = useAppConfig().billing.onboarding;
   const wanted = demo.samples.join('|');
+  const lang = useLang();
   return useQuery({
-    queryKey: ['onboarding', 'samples', wanted],
+    queryKey: ['onboarding', 'samples', wanted, lang],
     queryFn: async () => pickSamples((await api.listRecipes({ scope: 'all', limit: 60 })).items, demo.samples),
     staleTime: 10 * 60_000,
     enabled,
@@ -95,6 +99,9 @@ interface Props {
 export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.onboarding.demo;
+  const stageCount = t.stages.length;
   const { demo } = useAppConfig().billing.onboarding;
   const [phase, setPhase] = useState<Phase>('pick');
   const [stage, setStage] = useState(0);
@@ -106,7 +113,7 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
     setPhase('working');
     setStage(0);
     const shortcode = entry.source.shortcode;
-    const timers = STAGES.map((_, i) =>
+    const timers = Array.from({ length: stageCount }, (_, i) =>
       setTimeout(() => {
         setStage(i + 1);
         Haptics.selectionAsync();
@@ -114,9 +121,9 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
     );
     // The sample's recipe was made from this video by the same pipeline; asking the server again
     // could start a slow re-extraction, so the stages only pace the reveal.
-    await new Promise((r) => setTimeout(r, STAGE_MS * STAGES.length + 400));
+    await new Promise((r) => setTimeout(r, STAGE_MS * stageCount + 400));
     timers.forEach(clearTimeout);
-    setStage(STAGES.length);
+    setStage(stageCount);
     setPhase('done');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     // Into the user's book; a failure here only changes the line over the recipe's name.
@@ -135,7 +142,7 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
           <View style={[styles.ready, { backgroundColor: colors.successSoft }]}>
             <Icon name="checkmark-circle" size={18} color={colors.success} />
             <Text variant="subhead" weight="600" color="success" style={styles.flex}>
-              {saved ? 'Tarif hazır ve Tariflerim’e eklendi.' : 'Tarif hazır. Videodan çıkanların hepsi burada.'}
+              {saved ? t.readySaved : t.ready}
             </Text>
           </View>
         }
@@ -161,7 +168,7 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
           <Animated.View entering={FadeIn.duration(260)} style={styles.block}>
             <View style={styles.header}>
               <Text variant="overline" color="accentText">
-                {upperTr('Canlı deneme · 20 saniye')}
+                {upperTr(t.kicker)}
               </Text>
               <Text variant="display" accessibilityRole="header">
                 {demo.title}
@@ -184,7 +191,7 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
               </>
             ) : (
               <Text variant="callout" color="textSecondary">
-                Örnek videolara şu an ulaşılamadı. Bu adımı geçip hemen başlayabilirsin.
+                {t.unreachable}
               </Text>
             )}
           </Animated.View>
@@ -196,9 +203,9 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
       <StickyFooter style={styles.footer}>
         {phase === 'pick' && samples.length > 0 && <Button title={demo.cta} icon="sparkles" onPress={run} disabled={!entry} />}
         {phase === 'pick' && (
-          <Button title={samples.length || loading ? demo.skip : 'Devam'} variant={samples.length || loading ? 'ghost' : 'primary'} size="md" onPress={onNext} />
+          <Button title={samples.length || loading ? demo.skip : s.common.actions.next} variant={samples.length || loading ? 'ghost' : 'primary'} size="md" onPress={onNext} />
         )}
-        {phase === 'working' && <Button title="Tarif hazırlanıyor" loading disabled onPress={() => {}} />}
+        {phase === 'working' && <Button title={t.working} loading disabled onPress={() => {}} />}
       </StickyFooter>
     </View>
   );
@@ -207,13 +214,14 @@ export function DemoStep({ samples, loading, chosen, onChoose, player, onNext }:
 /** The chosen sample as the link the user would paste: what goes in is a link, what comes out a recipe. */
 function SampleLink({ shortcode }: { shortcode: string }) {
   const { colors } = useTheme();
+  const t = useStrings().onboarding.demo;
   const link = `instagram.com/reel/${shortcode}`;
   return (
-    <View style={[styles.link, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`Örnek link: ${link}`}>
+    <View style={[styles.link, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={t.sampleLinkSpoken(link)}>
       <Icon name="link-outline" size={18} color={colors.textSecondary} />
       <View style={styles.flex}>
         <Text variant="caption" color="textTertiary">
-          {upperTr('Örnek link')}
+          {upperTr(t.sampleLink)}
         </Text>
         <Text variant="subhead" numberOfLines={1}>
           {link}
@@ -223,25 +231,23 @@ function SampleLink({ shortcode }: { shortcode: string }) {
   );
 }
 
-const OUTCOME = [
-  { emoji: '🧺', text: 'Ölçüleriyle malzemeler' },
-  { emoji: '👣', text: 'Adım adım yapılış' },
-  { emoji: '⏱', text: 'Süre, porsiyon ve ipuçları' },
-];
+/** One for each line of `onboarding.demo.outcome`, in the same order. */
+const OUTCOME_EMOJI = ['🧺', '👣', '⏱'];
 
 /** What the user gets from a video, under the samples. */
 function Outcome() {
   const { colors } = useTheme();
+  const t = useStrings().onboarding.demo;
   return (
     <Animated.View entering={FadeInDown.delay(320).duration(340)} style={[styles.outcome, { backgroundColor: colors.surfaceMuted }]}>
       <Text variant="overline" color="textTertiary">
-        {upperTr('Videodan çıkanlar')}
+        {upperTr(t.outcomeTitle)}
       </Text>
-      {OUTCOME.map((o) => (
-        <View key={o.text} style={styles.outcomeRow}>
-          <Text style={styles.outcomeEmoji}>{o.emoji}</Text>
+      {t.outcome.map((text, i) => (
+        <View key={text} style={styles.outcomeRow}>
+          <Text style={styles.outcomeEmoji}>{OUTCOME_EMOJI[i]}</Text>
           <Text variant="callout" weight="600">
-            {o.text}
+            {text}
           </Text>
         </View>
       ))}
@@ -262,6 +268,7 @@ function SampleSkeleton() {
 /** A sample video as a small, tall reel: the photo, the account and the dish name. */
 function ReelCard({ entry, index, selected, onPress }: { entry: RecipeEntry; index: number; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
+  const t = useStrings().onboarding.demo;
   return (
     <Animated.View entering={FadeInDown.delay(80 + index * 70).duration(340)} style={styles.sampleSlot}>
       <Pressable
@@ -271,7 +278,7 @@ function ReelCard({ entry, index, selected, onPress }: { entry: RecipeEntry; ind
         }}
         accessibilityRole="radio"
         accessibilityState={{ selected, checked: selected }}
-        accessibilityLabel={`${entry.recipe.title}, @${entry.source?.ownerUsername} videosu`}
+        accessibilityLabel={t.sampleSpoken(entry.recipe.title, entry.source?.ownerUsername ?? '')}
         style={[styles.reel, { borderColor: selected ? colors.accent : 'transparent' }]}>
         <RecipeImage uri={entry.imageUrl} style={StyleSheet.absoluteFill} placeholderSize={56} transition={200} />
         <LinearGradient colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
@@ -301,6 +308,7 @@ function ReelCard({ entry, index, selected, onPress }: { entry: RecipeEntry; ind
 /** The chosen video's cover with a scanning light over it, and the stages ticking off below. */
 function Working({ entry, stage }: { entry: RecipeEntry; stage: number }) {
   const { colors } = useTheme();
+  const t = useStrings().onboarding.demo;
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(200, width * 0.46);
   const cardHeight = cardWidth * 1.5;
@@ -330,15 +338,15 @@ function Working({ entry, stage }: { entry: RecipeEntry; stage: number }) {
 
       <View style={styles.header}>
         <Text variant="title" align="center" accessibilityRole="header">
-          Video tarife dönüşüyor
+          {t.workingTitle}
         </Text>
         <Text variant="callout" color="textSecondary" align="center">
-          @{entry.source?.ownerUsername} videosu inceleniyor
+          {t.workingText(entry.source?.ownerUsername ?? '')}
         </Text>
       </View>
 
       <View style={[styles.stages, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityLiveRegion="polite">
-        {STAGES.map((label, i) => {
+        {t.stages.map((label, i) => {
           const done = i < stage;
           const active = i === stage;
           return (

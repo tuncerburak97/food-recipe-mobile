@@ -6,6 +6,7 @@ import { ChefAvatar } from '@/components/ui/chef-avatar';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 export const AVATAR_SIZE = 32;
 /** Space the avatar takes on the left of assistant messages; follow-ups line up with it. */
@@ -30,6 +31,7 @@ interface Props {
  */
 export function ChatBubble({ role, text, error, children }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().assistant.bubble;
   const mine = role === 'user';
   const lines = text.split('\n').filter((l) => l.trim().length > 0);
   const tint = mine ? colors.onInk : error ? colors.danger : colors.text;
@@ -40,7 +42,7 @@ export function ChatBubble({ role, text, error, children }: Props) {
       <View style={[styles.col, mine && styles.colRight]}>
         <View
           accessible
-          accessibilityLabel={`${mine ? 'Sen' : 'Asistan'}: ${text}`}
+          accessibilityLabel={mine ? t.you(text) : t.assistant(text)}
           style={[
             styles.bubble,
             mine

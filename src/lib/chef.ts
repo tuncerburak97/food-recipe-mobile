@@ -1,5 +1,6 @@
 // Questions of the "Elimde ne var?" flow (codes mirror recipe-backend internal/chef Request).
 
+import { strings, stringsFor, type Strings } from '@/i18n';
 import type { CookProfile } from '@/lib/profile';
 import type { ChefRequest } from '@/lib/types';
 
@@ -9,96 +10,99 @@ export interface ChefOption<T> {
   hint?: string;
 }
 
+type Chef = Strings['chef'];
+type OptionText = string | { label: string; hint?: string };
+
+/**
+ * An answer whose label and hint are read from the app's language each time they are used, so the
+ * tables below never hold a text in the language the app started in.
+ */
+function option<T>(value: T, text: (t: Chef, common: Strings['common']) => OptionText): ChefOption<T> {
+  const read = () => {
+    const s = strings();
+    const picked = text(s.chef, s.common);
+    return typeof picked === 'string' ? { label: picked, hint: undefined } : picked;
+  };
+  return {
+    value,
+    get label() {
+      return read().label;
+    },
+    get hint() {
+      return read().hint;
+    },
+  };
+}
+
 export const MEALS: ChefOption<ChefRequest['meal']>[] = [
-  { value: 'breakfast', label: 'Kahvaltı' },
-  { value: 'lunch', label: 'Öğle yemeği' },
-  { value: 'dinner', label: 'Akşam yemeği' },
-  { value: 'snack', label: 'Atıştırmalık' },
-  { value: 'dessert', label: 'Tatlı' },
-  { value: 'any', label: 'Fark etmez' },
+  option('breakfast', (t) => t.meals.breakfast),
+  option('lunch', (t) => t.meals.lunch),
+  option('dinner', (t) => t.meals.dinner),
+  option('snack', (t) => t.meals.snack),
+  option('dessert', (t) => t.meals.dessert),
+  option('any', (t) => t.meals.any),
 ];
 
 export const TASTES: ChefOption<ChefRequest['taste']>[] = [
-  { value: 'savory', label: 'Tuzlu', hint: 'Yemek, kahvaltılık, atıştırmalık' },
-  { value: 'sweet', label: 'Tatlı', hint: 'Tatlı, tatlı kahvaltılık, ara öğün' },
-  { value: 'any', label: 'Fark etmez' },
+  option('savory', (t) => t.tastes.savory),
+  option('sweet', (t) => t.tastes.sweet),
+  option('any', (t) => t.tastes.any),
 ];
 
 /** What the dish is for. Serves people on a diet, people who train and people who just love food. */
 export const GOALS: ChefOption<ChefRequest['goal']>[] = [
-  { value: 'indulgent', label: 'Keyif için', hint: 'Lezzet öncelikli, kendimi şımartmak istiyorum' },
-  { value: 'balanced', label: 'Dengeli', hint: 'Her gün yenecek, sağlıklı bir tabak' },
-  { value: 'light', label: 'Hafif, düşük kalorili', hint: 'Diyetteyim ya da kalorimi izliyorum' },
-  { value: 'high_protein', label: 'Yüksek proteinli', hint: 'Spor yapıyorum, protein önemli' },
-  { value: 'any', label: 'Fark etmez' },
+  option('indulgent', (t) => t.goals.indulgent),
+  option('balanced', (t) => t.goals.balanced),
+  option('light', (t) => t.goals.light),
+  option('high_protein', (t) => t.goals.high_protein),
+  option('any', (t) => t.goals.any),
 ];
 
 /** Calorie limit per serving, asked when the goal is light. */
 export const CALORIE_LIMITS: ChefOption<number>[] = [
-  { value: 300, label: '≈ 300 kcal' },
-  { value: 500, label: '≈ 500 kcal' },
-  { value: 700, label: '≈ 700 kcal' },
-  { value: 0, label: 'Sınır yok' },
+  option(300, (t) => t.calories.about(300)),
+  option(500, (t) => t.calories.about(500)),
+  option(700, (t) => t.calories.about(700)),
+  option(0, (t) => t.calories.none),
 ];
 
 export const EFFORTS: ChefOption<ChefRequest['effort']>[] = [
-  { value: 'quick', label: 'Çok pratik', hint: 'Az adım, az bulaşık' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'project', label: 'Uğraşmaya hazırım', hint: 'Bugün mutfakta vakit geçirmek istiyorum' },
+  option('quick', (t) => t.efforts.quick),
+  option('normal', (t) => t.efforts.normal),
+  option('project', (t) => t.efforts.project),
 ];
 
 export const MOODS: ChefOption<ChefRequest['mood']>[] = [
-  { value: 'hearty', label: 'Doyurucu', hint: 'Karnım çok aç' },
-  { value: 'comfort', label: 'Ev sıcaklığında', hint: 'Anne yemeği gibi' },
-  { value: 'light', label: 'Ferah', hint: 'İçimi şişirmesin' },
-  { value: 'surprise', label: 'Şaşırt beni', hint: 'Aklıma gelmeyecek bir şey' },
-  { value: 'any', label: 'Fark etmez' },
+  option('hearty', (t) => t.moods.hearty),
+  option('comfort', (t) => t.moods.comfort),
+  option('light', (t) => t.moods.light),
+  option('surprise', (t) => t.moods.surprise),
+  option('any', (t) => t.moods.any),
 ];
 
 export const TIMES: ChefOption<number>[] = [
-  { value: 15, label: '15 dk' },
-  { value: 30, label: '30 dk' },
-  { value: 45, label: '45 dk' },
-  { value: 60, label: '1 saat' },
-  { value: 0, label: 'Fark etmez' },
+  option(15, (_, c) => c.format.minutes(15)),
+  option(30, (_, c) => c.format.minutes(30)),
+  option(45, (_, c) => c.format.minutes(45)),
+  option(60, (_, c) => c.format.hours(1)),
+  option(0, (t) => t.time.any),
 ];
 
 export const PANTRY_MODES: ChefOption<ChefRequest['pantry_mode']>[] = [
-  { value: 'strict', label: 'Sadece bunlar', hint: 'Tuz, yağ, baharat dışında ekleme yok' },
-  { value: 'flexible', label: 'Birkaç temel şey eklenebilir', hint: 'Soğan, sarımsak, salça gibi 1–3 şey' },
-  { value: 'shopping', label: 'Markete uğrayabilirim', hint: 'Lezzet için birkaç malzeme alırım' },
+  option('strict', (t) => t.pantryModes.strict),
+  option('flexible', (t) => t.pantryModes.flexible),
+  option('shopping', (t) => t.pantryModes.shopping),
 ];
 
-/** Quick notes to the chef. */
-export const NOTE_IDEAS = ['Tek tava olsun', 'Az bulaşık', 'Çocuklar da yiyecek', 'Misafir gelecek', 'Ertesi güne de kalsın', 'Diyetteyim'];
-
-/** Common things people have at home, as quick picks. */
-export const PANTRY_PICKS: { name: string }[] = [
-  { name: 'Yumurta' },
-  { name: 'Domates' },
-  { name: 'Soğan' },
-  { name: 'Patates' },
-  { name: 'Tavuk' },
-  { name: 'Kıyma' },
-  { name: 'Peynir' },
-  { name: 'Yoğurt' },
-  { name: 'Makarna' },
-  { name: 'Pirinç' },
-  { name: 'Biber' },
-  { name: 'Kabak' },
-  { name: 'Ispanak' },
-  { name: 'Mercimek' },
-  { name: 'Nohut' },
-  { name: 'Havuç' },
-  { name: 'Mantar' },
-  { name: 'Limon' },
-  { name: 'Sarımsak' },
-  { name: 'Ton balığı' },
-  { name: 'Ekmek' },
-  { name: 'Un' },
-  { name: 'Süt' },
-  { name: 'Muz' },
-];
+/**
+ * Common things people have at home, as quick picks. The names are read from the app's language
+ * each time (an English app picks "Eggs", a Turkish one "Yumurta").
+ */
+export const PANTRY_PICKS: { name: string }[] = stringsFor('tr').chef.picks.map((_, i) => ({
+  get name() {
+    return strings().chef.picks[i];
+  },
+}));
 
 /** A sensible meal for the time of day. */
 export function mealForNow(date = new Date()): ChefRequest['meal'] {

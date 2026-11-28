@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, router, SplashScreen, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AccountEffects } from '@/components/account/account-effects';
@@ -12,6 +12,7 @@ import { TimerAlarm } from '@/components/cook/timer-alarm';
 import { GenerationWatcher, ToastHost } from '@/components/ui/toast-host';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { useTheme } from '@/hooks/use-theme';
+import { useLang, useStrings } from '@/i18n';
 import { openPaywall, useAppConfig } from '@/lib/access';
 import { identifyUser, useScreenTracking } from '@/lib/analytics';
 import { usePushNotifications } from '@/lib/push';
@@ -49,17 +50,39 @@ function ThemedRoot() {
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <StatusBar style={isDark ? 'light' : 'dark'} />
-          <RootStack />
-          <ToastHost />
-          <TimerAlarm />
+          <Localized />
         </SessionProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );
 }
 
+/**
+ * Everything that shows text, mounted anew when the language changes: a screen that is open then
+ * draws again in the new language, whatever it remembered. The session, the theme and the data stay
+ * as they are; what the server wrote (paywall and onboarding wording, limits) is asked for again in
+ * the new language.
+ */
+function Localized() {
+  const lang = useLang();
+  const first = useRef(lang);
+  useEffect(() => {
+    if (first.current === lang) return;
+    first.current = lang;
+    queryClient.invalidateQueries();
+  }, [lang]);
+  return (
+    <Fragment key={lang}>
+      <RootStack />
+      <ToastHost />
+      <TimerAlarm />
+    </Fragment>
+  );
+}
+
 function RootStack() {
   const { colors } = useTheme();
+  const s = useStrings();
   const { status, retry } = useSession();
   const fontsReady = useAppFonts();
   const ready = status !== 'loading' && fontsReady;
@@ -97,9 +120,9 @@ function RootStack() {
         <EmptyState
           icon="cloud-offline-outline"
           tone="danger"
-          title="Sunucuya ulaşılamadı"
-          message="İlk açılışta internet bağlantısı gerekiyor. Bağlantını kontrol edip tekrar dene.">
-          <Button title="Tekrar dene" icon="refresh" onPress={retry} />
+          title={s.common.errors.startup.title}
+          message={s.common.errors.startup.message}>
+          <Button title={s.common.actions.retry} icon="refresh" onPress={retry} />
         </EmptyState>
       </View>
     );

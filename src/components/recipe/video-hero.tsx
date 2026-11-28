@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipeImage } from '@/components/recipe/recipe-image';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { useStrings } from '@/i18n';
 import { videoSource } from '@/lib/api';
 import { isYouTube, sourceName } from '@/lib/instagram';
 import type { StepClip } from '@/lib/step-clip';
@@ -79,6 +80,7 @@ function usePreloaded(shortcode: string | undefined): VideoPlayer | null {
  */
 export function VideoHero({ shortcode, imageUrl, instagramUrl, bottomInset = 0, clip, player, style }: Props) {
   const [started, setStarted] = useState(false);
+  const v = useStrings().recipe.video;
   // YouTube videos have no file the app may play: the button opens YouTube.
   const youtube = isYouTube(shortcode);
   const inApp = canPlayInApp && !youtube;
@@ -106,14 +108,14 @@ export function VideoHero({ shortcode, imageUrl, instagramUrl, bottomInset = 0, 
             <Pressable
               onPress={play}
               accessibilityRole="button"
-              accessibilityLabel={watchStep ? 'Bu adımı videoda izle' : 'Videoyu oynat'}
+              accessibilityLabel={watchStep ? v.watchStepLabel : v.playLabel}
               style={[styles.overlay, { paddingBottom: bottomInset }]}>
               <View style={styles.play}>
                 <View style={styles.playButton}>
                   <Icon name="play" size={18} color="#1E1C1A" style={styles.playIcon} />
                 </View>
                 <Text variant="subhead" weight="700" tint="#FFFFFF" style={styles.playLabel}>
-                  {youtube ? 'YouTube’da izle' : !inApp ? 'Instagram’da izle' : watchStep ? 'Bu adımı izle' : 'Videoyu izle'}
+                  {youtube ? v.watchOn('YouTube') : !inApp ? v.watchOn('Instagram') : watchStep ? v.watchStep : v.watch}
                 </Text>
               </View>
             </Pressable>
@@ -143,6 +145,7 @@ function PlayerView({ player, shortcode, clip, bottomInset, externalUrl }: { pla
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { VideoView } = require('expo-video') as typeof import('expo-video');
   useClipLoop(player, clip);
+  const v = useStrings().recipe.video;
   const [fullscreen, setFullscreen] = useState(false);
   const insets = useSafeAreaInsets();
   // This view exists because the user tapped play. On web a player only plays the views it has,
@@ -160,7 +163,7 @@ function PlayerView({ player, shortcode, clip, bottomInset, externalUrl }: { pla
         <View style={[StyleSheet.absoluteFill, styles.parked, { paddingBottom: bottomInset }]}>
           <Icon name="expand" size={22} color="rgba(255,255,255,0.7)" />
           <Text variant="footnote" tint="rgba(255,255,255,0.7)">
-            Video tam ekranda oynuyor
+            {v.inFullscreen}
           </Text>
         </View>
         <Modal visible animationType="fade" presentationStyle="fullScreen" statusBarTranslucent supportedOrientations={['portrait']} onRequestClose={() => setFullscreen(false)}>
@@ -228,6 +231,8 @@ interface ControlsProps {
  * they stay on screen.
  */
 function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, padding }: ControlsProps) {
+  const texts = useStrings();
+  const v = texts.recipe.video;
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { muted } = useEvent(player, 'mutedChange', { muted: player.muted });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
@@ -355,17 +360,17 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
       <View style={[styles.controls, styles.failed, { paddingTop: padding.top, paddingBottom: padding.bottom }]}>
         <Icon name="cloud-offline-outline" size={26} color="#fff" />
         <Text variant="headline" tint="#fff" align="center">
-          Video şu an oynatılamıyor
+          {v.unavailable}
         </Text>
         {externalUrl ? (
           <Pressable onPress={() => Linking.openURL(externalUrl)} accessibilityRole="button" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
             <Text variant="subhead" weight="700" tint="#1E1C1A">
-              {sourceName(shortcode)}’da aç
+              {v.openIn(sourceName(shortcode))}
             </Text>
           </Pressable>
         ) : null}
         {fullscreen ? (
-          <Pressable onPress={onFullscreen} hitSlop={12} accessibilityRole="button" accessibilityLabel="Tam ekrandan çık" style={[styles.close, { top: padding.top }]}>
+          <Pressable onPress={onFullscreen} hitSlop={12} accessibilityRole="button" accessibilityLabel={v.exitFullscreen} style={[styles.close, { top: padding.top }]}>
             <Icon name="close" size={22} color="#fff" />
           </Pressable>
         ) : null}
@@ -377,13 +382,13 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
     <Pressable
       onPress={onTap}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      accessibilityLabel="Video. Kontroller için dokun, 5 saniye atlamak için sağa ya da sola iki kez dokun."
+      accessibilityLabel={v.controlsLabel}
       style={StyleSheet.absoluteFill}>
       {jump ? (
         <View pointerEvents="none" style={[styles.jump, jump.side === 'back' ? styles.jumpBack : styles.jumpForward]}>
           <Icon name={jump.side === 'back' ? 'play-back' : 'play-forward'} size={20} color="#fff" />
           <Text variant="subhead" weight="700" tint="#fff">
-            {jump.total} sn
+            {texts.common.format.seconds(String(jump.total))}
           </Text>
         </View>
       ) : null}
@@ -395,7 +400,7 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
       {shown && (
         <View style={styles.controls} pointerEvents="box-none">
           {fullscreen ? (
-            <Pressable onPress={onFullscreen} hitSlop={12} accessibilityRole="button" accessibilityLabel="Tam ekrandan çık" style={[styles.close, { top: padding.top }]}>
+            <Pressable onPress={onFullscreen} hitSlop={12} accessibilityRole="button" accessibilityLabel={v.exitFullscreen} style={[styles.close, { top: padding.top }]}>
               <Icon name="chevron-down" size={24} color="#fff" />
             </Pressable>
           ) : null}
@@ -405,7 +410,7 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
               onPress={togglePlay}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Duraklat' : 'Oynat'}
+              accessibilityLabel={isPlaying ? v.pause : v.play}
               style={({ pressed }) => [styles.center, pressed && styles.pressed]}>
               {loading ? (
                 <ActivityIndicator color="#fff" />
@@ -432,7 +437,7 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
               hitSlop={{ top: 16, bottom: 16 }}
               accessible
               accessibilityRole="adjustable"
-              accessibilityLabel="Videoda ilerle"
+              accessibilityLabel={v.seek}
               accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(shownTime) }}
               accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
               onAccessibilityAction={(e) => skip(e.nativeEvent.actionName === 'increment' ? 'forward' : 'back')}
@@ -443,7 +448,7 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
               <View pointerEvents="none" style={[styles.thumb, scrubbing && styles.thumbActive, { left: `${progress * 100}%` }]} />
             </View>
             {fullscreen ? (
-              <Pressable onPress={nextRate} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Oynatma hızı ${rate} kat`} style={styles.rate}>
+              <Pressable onPress={nextRate} hitSlop={8} accessibilityRole="button" accessibilityLabel={v.rate(rate)} style={styles.rate}>
                 <Text variant="caption" weight="700" tint="#fff">
                   {rate}x
                 </Text>
@@ -456,11 +461,11 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
               }}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={muted ? 'Sesi aç' : 'Sesi kapat'}
+              accessibilityLabel={muted ? v.unmute : v.mute}
               style={styles.sound}>
               <Icon name={muted ? 'volume-mute' : 'volume-high'} size={17} color="#fff" />
             </Pressable>
-            <Pressable onPress={onFullscreen} hitSlop={8} accessibilityRole="button" accessibilityLabel={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} style={styles.sound}>
+            <Pressable onPress={onFullscreen} hitSlop={8} accessibilityRole="button" accessibilityLabel={fullscreen ? v.exitFullscreen : v.fullscreen} style={styles.sound}>
               <Icon name={fullscreen ? 'contract' : 'expand'} size={17} color="#fff" />
             </Pressable>
           </View>
@@ -472,12 +477,13 @@ function Controls({ player, fullscreen, onFullscreen, externalUrl, shortcode, pa
 
 /** Round "5 seconds back / forward" button next to play. */
 function SkipButton({ side, onPress }: { side: 'back' | 'forward'; onPress: () => void }) {
+  const v = useStrings().recipe.video;
   return (
     <Pressable
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={side === 'back' ? '5 saniye geri' : '5 saniye ileri'}
+      accessibilityLabel={side === 'back' ? v.back5 : v.forward5}
       style={({ pressed }) => [styles.skip, pressed && styles.pressed]}>
       <Icon name={side === 'back' ? 'play-back' : 'play-forward'} size={17} color="#fff" />
       <Text variant="caption" weight="700" tint="#fff" style={styles.skipLabel}>

@@ -12,7 +12,7 @@ import { QuestionNote, QuestionStep } from '@/components/onboarding/question-ste
 import {
   FIRST_QUESTION,
   LAST_QUESTION,
-  QUESTIONS,
+  questionsFor,
   STEPS,
   type MultiField,
   type MultiQuestion,
@@ -22,20 +22,10 @@ import {
 import { usePreloadedVideo } from '@/components/recipe/video-hero';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
+import { upper, useStrings } from '@/i18n';
 import { queueWelcome, useAppConfig } from '@/lib/access';
 import { emptyProfile, personaFor, type CookProfile } from '@/lib/profile';
 import { useSession } from '@/store/session';
-
-/** Short label of each question, shown over its title with the question number. */
-const KICKERS: Partial<Record<StepId, string>> = {
-  name: 'Sen',
-  goals: 'Beklentin',
-  household: 'Sofran',
-  minutes: 'Vaktin',
-  skill: 'Deneyimin',
-  cuisines: 'Damak zevkin',
-  avoid: 'Hassasiyetler',
-};
 
 /**
  * First-run onboarding: an intro, seven short questions, a live demo (a sample video turns into a
@@ -45,6 +35,7 @@ const KICKERS: Partial<Record<StepId, string>> = {
  */
 export default function OnboardingScreen() {
   const { colors } = useTheme();
+  const s = useStrings();
   const { completeOnboarding } = useSession();
   const [index, setIndex] = useState(0);
   const [name, setName] = useState('');
@@ -105,7 +96,7 @@ export default function OnboardingScreen() {
   // What follows (the paywall, then the welcome) opens by itself: Home must not open the welcome too.
   const finish = async () => {
     queueWelcome();
-    await completeOnboarding(displayName, { ...profile, persona: personaFor(profile).title });
+    await completeOnboarding(displayName, { ...profile, persona: personaFor(profile).saved });
   };
 
   const isQuestion = index >= FIRST_QUESTION && index <= LAST_QUESTION;
@@ -113,10 +104,12 @@ export default function OnboardingScreen() {
   const questionCount = LAST_QUESTION - FIRST_QUESTION + 1;
   const questionNumber = index - FIRST_QUESTION + 1;
   const progress = questionNumber / questionCount;
-  const kicker = isQuestion && KICKERS[step] ? `${questionNumber} / ${questionCount} · ${KICKERS[step]}`.toLocaleUpperCase('tr') : undefined;
+  // Short label of each question, shown over its title with the question number.
+  const kickers: Partial<Record<StepId, string>> = s.onboarding.kickers;
+  const kicker = isQuestion && kickers[step] ? upper(`${questionNumber} / ${questionCount} · ${kickers[step]}`) : undefined;
 
   let content: ReactNode = null;
-  const q = QUESTIONS[step];
+  const q = questionsFor(s)[step];
 
   if (q?.kind === 'single') {
     content = (
@@ -124,7 +117,7 @@ export default function OnboardingScreen() {
         kicker={kicker}
         title={q.title}
         subtitle={q.subtitle}
-        footer={<Button title="Devam" trailingIcon="arrow-forward" onPress={next} disabled={profile[q.field] == null} />}>
+        footer={<Button title={s.common.actions.next} trailingIcon="arrow-forward" onPress={next} disabled={profile[q.field] == null} />}>
         <SingleChoice options={q.options} value={profile[q.field]} onSelect={(v) => answerSingle(q.field, v)} />
       </QuestionStep>
     );
@@ -136,7 +129,7 @@ export default function OnboardingScreen() {
         kicker={kicker}
         title={q.title}
         subtitle={q.subtitle}
-        footer={<Button title={count ? `Devam · ${count} seçili` : 'Devam'} trailingIcon="arrow-forward" onPress={next} />}>
+        footer={<Button title={count ? s.onboarding.nextSelected(count) : s.common.actions.next} trailingIcon="arrow-forward" onPress={next} />}>
         {q.note && <QuestionNote icon={q.noteIcon} text={q.note} />}
         <MultiChoice
           options={q.options}

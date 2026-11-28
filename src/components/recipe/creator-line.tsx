@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import type { RecipeEntry } from '@/lib/types';
 
 /**
@@ -13,6 +14,7 @@ import type { RecipeEntry } from '@/lib/types';
  */
 export function CreatorLine({ entry }: { entry: RecipeEntry; mine?: boolean; showAddedBy?: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const src = entry.source;
 
   if (entry.origin === 'ai') {
@@ -22,7 +24,7 @@ export function CreatorLine({ entry }: { entry: RecipeEntry; mine?: boolean; sho
           <Icon name="person-outline" size={11} color={colors.textSecondary} />
         </View>
         <Text variant="footnote" color="textSecondary" numberOfLines={1} style={styles.name}>
-          Sana özel hazırlandı
+          {s.recipe.madeForYouLine}
         </Text>
       </View>
     );

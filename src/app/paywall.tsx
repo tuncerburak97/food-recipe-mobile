@@ -13,7 +13,8 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { fillText, openSignIn, placementText, syncUntilPremium, usePremium, type Access, type PaywallTexts } from '@/lib/access';
+import { useLang, useStrings } from '@/i18n';
+import { fillText, openSignIn, placementText, setAccess, syncUntilPremium, usePremium, type Access, type PaywallTexts } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { upperTr } from '@/lib/format';
 import { buy, ensurePurchases, loadStorePlans, purchasesBlocked, restore, type StorePlan } from '@/lib/purchases';
@@ -52,6 +53,9 @@ export default function PaywallScreen() {
   const placement = params.placement ?? 'settings';
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.paywall;
+  const lang = useLang();
   const client = useQueryClient();
   const { config, access, premium } = usePremium();
   const me = useMe().data;
@@ -64,7 +68,8 @@ export default function PaywallScreen() {
   const hard = !premium && texts.hard.includes(placement);
 
   const plans = useQuery({
-    queryKey: ['store-plans', billing.offering, billingId],
+    // With the language: a plan carries the server's name, period and note for it.
+    queryKey: ['store-plans', billing.offering, billingId, lang],
     queryFn: async () => {
       if (!(await ensurePurchases(config, billingId))) throw new Error('unavailable');
       return loadStorePlans(config);
@@ -105,7 +110,7 @@ export default function PaywallScreen() {
   };
 
   const unlocked = (acc: Access | null) => {
-    if (acc) client.setQueryData(['access'], acc);
+    if (acc) setAccess(client, acc);
     client.invalidateQueries({ queryKey: ['access'] });
     client.invalidateQueries({ queryKey: ['me'] });
     client.invalidateQueries({ queryKey: ['recipe'] });
@@ -126,9 +131,9 @@ export default function PaywallScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       track('purchase_completed', { plan: selected.plan.id, placement, trial: selected.trialDays > 0 });
       if (outcome === 'pending') {
-        showToast({ title: 'Satın alman onay bekliyor', message: 'Onaylandığında Premium kendiliğinden açılır.' });
+        showToast({ title: t.purchase.pendingTitle, message: t.purchase.pendingMessage });
       } else {
-        showToast({ title: 'Premium açıldı', message: 'Artık sınır yok. Afiyet olsun.' });
+        showToast({ title: t.purchase.doneTitle, message: t.purchase.doneMessage });
       }
       close(true);
       // A guest who paid: offer to tie the subscription to an account, so it survives a new phone
@@ -136,7 +141,7 @@ export default function PaywallScreen() {
       if (me?.guest && !welcomeNext) setTimeout(() => openSignIn('purchase'), 600);
     } catch (e) {
       track('purchase_failed', { plan: selected.plan.id });
-      Alert.alert('Satın alma tamamlanamadı', e instanceof Error ? e.message : 'Tekrar dener misin?');
+      Alert.alert(t.purchase.failedTitle, e instanceof Error ? e.message : t.purchase.tryAgain);
     } finally {
       setBusy(null);
     }
@@ -145,7 +150,7 @@ export default function PaywallScreen() {
   const restorePurchases = async () => {
     if (busy) return;
     if (blocked || !(await ensurePurchases(config, billingId))) {
-      Alert.alert('Şu an geri yüklenemiyor', 'Satın alma bu sürümde henüz açık değil.');
+      Alert.alert(t.restore.unavailableTitle, t.restore.unavailableMessage);
       return;
     }
     setBusy('restore');
@@ -155,13 +160,13 @@ export default function PaywallScreen() {
       unlocked(acc);
       track('purchases_restored', { found });
       if (found) {
-        showToast({ title: 'Premium geri yüklendi' });
+        showToast({ title: t.restore.done });
         close();
       } else {
-        Alert.alert('Aktif abonelik bulunamadı', 'Bu mağaza hesabıyla alınmış geçerli bir abonelik görünmüyor.');
+        Alert.alert(t.restore.notFoundTitle, t.restore.notFoundMessage);
       }
     } catch {
-      Alert.alert('Geri yüklenemedi', 'Birazdan tekrar dener misin?');
+      Alert.alert(t.restore.failedTitle, t.restore.failedMessage);
     } finally {
       setBusy(null);
     }
@@ -202,7 +207,7 @@ export default function PaywallScreen() {
           ) : (
             <View />
           )}
-          <IconButton icon="close" label="Kapat" tone="muted" onPress={() => dismiss('close')} />
+          <IconButton icon="close" label={s.common.actions.close} tone="muted" onPress={() => dismiss('close')} />
         </View>
       )}
 
@@ -222,7 +227,7 @@ export default function PaywallScreen() {
         <View style={styles.group}>
           <Animated.View entering={FadeInDown.duration(240)} style={styles.head}>
             <Text variant="overline" color="accentText">
-              {upperTr(premium || !head.eyebrow ? 'Premium' : head.eyebrow)}
+              {upperTr(premium || !head.eyebrow ? s.common.words.premium : head.eyebrow)}
             </Text>
             {/* After onboarding the second line is the offer itself, so it is set like the title. */}
             {hard ? (
@@ -237,10 +242,10 @@ export default function PaywallScreen() {
             ) : (
               <>
                 <Text variant="title" accessibilityRole="header">
-                  {premium ? 'Premium üyesin' : head.title}
+                  {premium ? t.member.title : head.title}
                 </Text>
                 <Text variant="callout" color="textSecondary">
-                  {premium ? 'Tüm tarifler, videolar ve Yapay Zeka Şefi sınırsız açık. Afiyet olsun.' : head.subtitle}
+                  {premium ? t.member.text : head.subtitle}
                 </Text>
               </>
             )}
@@ -250,15 +255,15 @@ export default function PaywallScreen() {
             <Pressable
               onPress={() => openSignIn('limit')}
               accessibilityRole="button"
-              accessibilityLabel="Giriş yap, ücretsiz daha fazlasını aç"
+              accessibilityLabel={t.signInFirst.label}
               style={({ pressed }) => [styles.signIn, { backgroundColor: colors.peachSoft, borderColor: colors.peach }, pressed && { opacity: 0.8 }]}>
               <View style={[styles.well, { backgroundColor: colors.surface }]}>
                 <Icon name="person-outline" size={18} color={colors.text} />
               </View>
               <View style={styles.flex}>
-                <Text variant="headline">Önce ücretsiz dene: giriş yap</Text>
+                <Text variant="headline">{t.signInFirst.title}</Text>
                 <Text variant="subhead" color="textSecondary">
-                  {signInLimit < 0 ? 'Üyelere bu özellik sınırsız.' : `Üyeler günde ${signInLimit} hak kullanır. Kart gerekmez.`}
+                  {signInLimit < 0 ? t.signInFirst.unlimited : t.signInFirst.perDay(signInLimit)}
                 </Text>
               </View>
               <Icon name="chevron-forward" size={18} color={colors.textTertiary} />
@@ -297,11 +302,7 @@ export default function PaywallScreen() {
             {blocked ? (
               <Notice
                 icon="construct-outline"
-                text={
-                  blocked === 'build'
-                    ? 'Satın alma bu sürümde henüz açık değil. Uygulamayı güncellediğinde planlar burada görünür.'
-                    : 'Planlar çok yakında burada olacak.'
-                }
+                text={blocked === 'build' ? t.plans.notInBuild : t.plans.comingSoon}
               />
             ) : plans.isPending ? (
               // The trial's lines get their room too, so nothing moves when the plans arrive.
@@ -314,8 +315,8 @@ export default function PaywallScreen() {
               </SkeletonPulse>
             ) : list.length === 0 ? (
               <View style={styles.stack}>
-                <Notice icon="cloud-offline-outline" text="Planlar şu an yüklenemedi. İnternet bağlantını kontrol edip tekrar dener misin?" />
-                <Button title="Tekrar dene" icon="refresh" variant="secondary" loading={plans.isFetching} onPress={() => plans.refetch()} />
+                <Notice icon="cloud-offline-outline" text={t.plans.loadFailed} />
+                <Button title={s.common.actions.retry} icon="refresh" variant="secondary" loading={plans.isFetching} onPress={() => plans.refetch()} />
               </View>
             ) : (
               <>
@@ -352,7 +353,7 @@ export default function PaywallScreen() {
           { paddingBottom: Math.max(insets.bottom, 8) + 2, backgroundColor: colors.surface, borderTopColor: overflows ? colors.border : 'transparent' },
         ]}>
         {premium ? (
-          <Button title="Tamam" trailingIcon={null} onPress={() => close()} />
+          <Button title={s.common.actions.ok} trailingIcon={null} onPress={() => close()} />
         ) : (
           <>
             <Button title={cta} trailingIcon="arrow-forward" onPress={purchase} loading={busy === 'buy'} disabled={!selected || busy === 'restore'} />
@@ -372,9 +373,9 @@ export default function PaywallScreen() {
           </>
         )}
         <View style={styles.links}>
-          {!premium ? <LinkText label="Geri yükle" onPress={restorePurchases} busy={busy === 'restore'} accessibilityLabel="Satın alımları geri yükle" /> : null}
-          {billing.legal.terms_url ? <LinkText label="Kullanım koşulları" onPress={() => Linking.openURL(billing.legal.terms_url)} /> : null}
-          {billing.legal.privacy_url ? <LinkText label="Gizlilik" onPress={() => Linking.openURL(billing.legal.privacy_url)} /> : null}
+          {!premium ? <LinkText label={t.links.restore} onPress={restorePurchases} busy={busy === 'restore'} accessibilityLabel={t.links.restoreLabel} /> : null}
+          {billing.legal.terms_url ? <LinkText label={t.links.terms} onPress={() => Linking.openURL(billing.legal.terms_url)} /> : null}
+          {billing.legal.privacy_url ? <LinkText label={t.links.privacy} onPress={() => Linking.openURL(billing.legal.privacy_url)} /> : null}
         </View>
       </View>
     </View>
@@ -384,9 +385,10 @@ export default function PaywallScreen() {
 /** One plan as a card in a row of two: its name, the price for its period and what that is a month. */
 function PlanCard({ plan, badge, selected, onPress }: { plan: StorePlan; badge: string; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
+  const t = useStrings().paywall;
   const { plan: p } = plan;
   const note = p.note ? fill(p.note, { per_month: plan.perMonth ?? plan.price }) : '';
-  const trial = plan.trialDays > 0 ? `İlk ${plan.trialDays} gün ücretsiz` : '';
+  const trial = plan.trialDays > 0 ? t.plans.trial(plan.trialDays) : '';
   return (
     <Pressable
       onPress={() => {

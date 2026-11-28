@@ -8,12 +8,16 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TabBarHeight } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings, type Strings } from '@/i18n';
 
-const TABS: Record<string, { label: string; icon: IconName; active: IconName }> = {
-  index: { label: 'Ana sayfa', icon: 'home-outline', active: 'home' },
-  search: { label: 'Ara', icon: 'search-outline', active: 'search' },
-  'my-recipes': { label: 'Tariflerim', icon: 'book-outline', active: 'book' },
-  settings: { label: 'Profil', icon: 'person-outline', active: 'person' },
+type TabTexts = Strings['browse']['tabs'];
+
+// The label is picked from the app's language when the bar is drawn.
+const TABS: Record<string, { label: (t: TabTexts) => string; icon: IconName; active: IconName }> = {
+  index: { label: (t) => t.home, icon: 'home-outline', active: 'home' },
+  search: { label: (t) => t.search, icon: 'search-outline', active: 'search' },
+  'my-recipes': { label: (t) => t.myRecipes, icon: 'book-outline', active: 'book' },
+  settings: { label: (t) => t.profile, icon: 'person-outline', active: 'person' },
 };
 
 /**
@@ -23,6 +27,7 @@ const TABS: Record<string, { label: string; icon: IconName; active: IconName }> 
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const t = useStrings().browse.tabs;
   const routes = state.routes.filter((r) => TABS[r.name]);
 
   const item = (route: (typeof state.routes)[number]) => {
@@ -34,7 +39,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         key={route.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={tab.label}
+        accessibilityLabel={tab.label(t)}
         onPress={() => {
           if (focused) return;
           Haptics.selectionAsync();
@@ -43,7 +48,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
         <Icon name={focused ? tab.active : tab.icon} size={22} color={color} />
         <Text variant="caption" weight={focused ? '700' : '600'} tint={color} numberOfLines={1} style={styles.label}>
-          {tab.label}
+          {tab.label(t)}
         </Text>
       </Pressable>
     );
@@ -60,14 +65,14 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           router.push('/create');
         }}
         accessibilityRole="button"
-        accessibilityLabel="Tarif ekle"
-        accessibilityHint="Elindekilerle ya da bir videodan tarif ekler"
+        accessibilityLabel={t.addLabel}
+        accessibilityHint={t.addHint}
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
         <View style={[styles.add, { backgroundColor: colors.accentStrong }]}>
           <Icon name="add" size={24} color={colors.onAccent} />
         </View>
         <Text variant="caption" weight="700" color="text" style={styles.label}>
-          Ekle
+          {t.add}
         </Text>
       </Pressable>
       {routes.slice(2).map(item)}

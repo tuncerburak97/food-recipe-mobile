@@ -4,20 +4,16 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
-
-const STEPS = [
-  'Instagram’da ya da YouTube’da yemek videosunu aç.',
-  'Videonun altındaki uçak (Paylaş) simgesine dokun.',
-  '“Bağlantıyı kopyala”ya dokun ve buraya dön.',
-];
+import { useStrings } from '@/i18n';
 
 /** "Link nasıl kopyalanır?": three numbered steps and the share-sheet shortcut. */
 export function LinkGuide() {
   const { colors } = useTheme();
+  const t = useStrings().add.guide;
   return (
-    <Card title="Link nasıl kopyalanır?">
+    <Card title={t.title}>
       <View style={styles.steps}>
-        {STEPS.map((text, i) => (
+        {t.steps.map((text, i) => (
           <View key={text} style={styles.row} accessible accessibilityLabel={`${i + 1}. ${text}`}>
             <View style={[styles.number, { backgroundColor: colors.surfaceMuted }]}>
               <Text variant="subhead" weight="700" style={styles.numeral}>
@@ -33,7 +29,7 @@ export function LinkGuide() {
       <View style={[styles.tip, { borderTopColor: colors.border }]}>
         <Icon name="share-outline" size={16} color={colors.textSecondary} style={styles.tipIcon} />
         <Text variant="subhead" color="textSecondary" style={styles.flex}>
-          Daha kısası: Instagram’da ya da YouTube’da Paylaş menüsünden “Tarif Defteri”ni seçersen link kendiliğinden gelir.
+          {t.shortcut}
         </Text>
       </View>
     </Card>

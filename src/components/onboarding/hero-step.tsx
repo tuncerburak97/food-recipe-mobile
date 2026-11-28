@@ -21,20 +21,20 @@ import { StickyFooter } from '@/components/ui/layout';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { SignInPanel } from '@/components/account/sign-in-panel';
 import { useAppConfig } from '@/lib/access';
 import { appleAvailable, googleAvailable } from '@/lib/social-auth';
 
-const POINTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'logo-instagram', title: 'Instagram’dan tarife', text: 'Beğendiğin yemek videosunu paylaş; malzemeler ve adımlar hazır gelsin.' },
-  { icon: 'sparkles-outline', title: 'Yapay Zeka Şefi yanında', text: 'Dolabındakilerle tarif yazar, takıldığın her soruyu cevaplar.' },
-  { icon: 'mic-outline', title: 'Elin hamurdayken sesle pişir', text: '“Sonraki”, “tekrar” de; adımlar videodaki anıyla birlikte gelsin.' },
-];
+/** The icons of the three points; their texts are `onboarding.hero.points`, in the same order. */
+const POINT_ICONS: IconName[] = ['logo-instagram', 'sparkles-outline', 'mic-outline'];
 
 /** First screen: an animated "video → recipe" picture, three points and one button. */
 export function HeroStep({ onStart }: { onStart: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const t = s.onboarding.hero;
   // Someone coming back (a new phone, a reinstall) skips the questions by signing in.
   const config = useAppConfig();
   const canSignIn = appleAvailable(config) || googleAvailable(config);
@@ -45,14 +45,14 @@ export function HeroStep({ onStart }: { onStart: () => void }) {
         <HeroArt />
         <Animated.View entering={FadeInDown.delay(250).duration(380)} style={styles.header}>
           <Text variant="display" accessibilityRole="header">
-            Videodaki yemek, saniyeler içinde senin tarifin
+            {t.title}
           </Text>
           <Text variant="body" color="textSecondary">
-            Instagram’da ve YouTube’da gördüğün tarifleri kaydet, Yapay Zeka Şefi’yle kendine uyarla, adım adım pişir.
+            {t.text}
           </Text>
         </Animated.View>
         <View style={styles.points}>
-          {POINTS.map((p, i) => (
+          {t.points.map((p, i) => (
             <Animated.View
               key={p.title}
               entering={FadeInDown.delay(380 + i * 90).duration(360)}
@@ -60,7 +60,7 @@ export function HeroStep({ onStart }: { onStart: () => void }) {
               accessible
               accessibilityLabel={`${p.title}. ${p.text}`}>
               <View style={[styles.well, { backgroundColor: colors.accentSoft }]}>
-                <Icon name={p.icon} size={20} color={colors.accentText} />
+                <Icon name={POINT_ICONS[i]} size={20} color={colors.accentText} />
               </View>
               <View style={styles.pointText}>
                 <Text variant="headline">{p.title}</Text>
@@ -73,16 +73,16 @@ export function HeroStep({ onStart }: { onStart: () => void }) {
         </View>
       </ScrollView>
       <StickyFooter style={styles.footer}>
-        <Button title="Hadi başlayalım" trailingIcon="arrow-forward" onPress={onStart} />
+        <Button title={t.start} trailingIcon="arrow-forward" onPress={onStart} />
         <Text variant="footnote" color="textTertiary" align="center">
-          Üyelik gerekmez · Yaklaşık 1 dakika
+          {t.footnote}
         </Text>
         {canSignIn ? (
           <Pressable onPress={() => setSignIn(true)} hitSlop={8} accessibilityRole="button" style={({ pressed }) => [styles.signIn, pressed && { opacity: 0.6 }]}>
             <Text variant="subhead" color="textSecondary">
-              Zaten hesabın var mı?{' '}
+              {t.haveAccount}{' '}
               <Text variant="subhead" weight="700" color="accentText">
-                Giriş yap
+                {s.common.actions.signIn}
               </Text>
             </Text>
           </Pressable>
@@ -100,6 +100,7 @@ export function HeroStep({ onStart }: { onStart: () => void }) {
 /** A reel on the left, the recipe it becomes on the right, the chef between them. */
 function HeroArt() {
   const { colors } = useTheme();
+  const t = useStrings().onboarding.hero;
   const float = useSharedValue(0);
   useEffect(() => {
     float.value = withRepeat(withSequence(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) })), -1);
@@ -135,7 +136,7 @@ function HeroArt() {
       <Animated.View entering={FadeInRight.delay(120).springify().damping(16)}>
         <Animated.View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.text }, down]}>
           <Text variant="caption" color="accentText">
-            TARİF
+            {t.artLabel}
           </Text>
           <View style={[styles.line, { width: '85%', height: 8, backgroundColor: colors.text }]} />
           {['🍅', '🧄', '🌿', '🧀'].map((e, i) => (

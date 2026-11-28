@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Fonts, Radius, TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   value?: string;
@@ -19,8 +20,10 @@ interface Props {
   tone?: 'raised' | 'sunken' | 'prominent';
 }
 
-export function SearchField({ value = '', onChangeText, placeholder = 'Tarif ya da malzeme ara', autoFocus, onPress, tone = 'raised' }: Props) {
+export function SearchField({ value = '', onChangeText, placeholder: givenPlaceholder, autoFocus, onPress, tone = 'raised' }: Props) {
   const { colors, isDark } = useTheme();
+  const s = useStrings();
+  const placeholder = givenPlaceholder ?? s.browse.ui.searchPlaceholder;
   const prominent = tone === 'prominent';
   const box = [
     styles.box,
@@ -64,7 +67,7 @@ export function SearchField({ value = '', onChangeText, placeholder = 'Tarif ya 
         style={[styles.input, { color: colors.text }]}
       />
       {value.length > 0 && (
-        <Pressable hitSlop={12} onPress={() => onChangeText?.('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle">
+        <Pressable hitSlop={12} onPress={() => onChangeText?.('')} accessibilityRole="button" accessibilityLabel={s.browse.ui.clearSearch}>
           <Icon name="close-circle" size={19} color={colors.textTertiary} />
         </Pressable>
       )}

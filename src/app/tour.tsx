@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding, TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { openSignIn, useAppConfig } from '@/lib/access';
 import { upperTr } from '@/lib/format';
 import { tourStorage } from '@/lib/token-storage';
@@ -34,6 +35,7 @@ const ART: Record<string, ComponentType> = { video: VideoArt, chef: ChefArt, pan
 export default function TourScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
   const { width } = useWindowDimensions();
   const scroller = useRef<ScrollViewInstance>(null);
   const { then } = useLocalSearchParams<{ then?: string }>();
@@ -64,7 +66,7 @@ export default function TourScreen() {
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={welcome.skip}
-          accessibilityHint="Tanıtımı kapatır"
+          accessibilityHint={s.tour.closeHint}
           style={({ pressed }) => [styles.skip, pressed && { backgroundColor: colors.surfaceMuted }]}>
           <Text variant="headline" color="textSecondary">
             {welcome.skip}

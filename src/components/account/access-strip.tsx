@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { openPaywall, usePremium } from '@/lib/access';
 import { useMe } from '@/lib/queries';
 
@@ -15,6 +16,7 @@ import { useMe } from '@/lib/queries';
  */
 export function AccessStrip() {
   const { colors } = useTheme();
+  const t = useStrings().paywall.strip;
   const { config, on, premium, remaining } = usePremium();
   const me = useMe().data;
   // When this Home was opened; "days of use" only needs the day, not the second.
@@ -26,8 +28,8 @@ export function AccessStrip() {
   let title: string | null = null;
   let text = '';
   if (left != null && nudges.usage_meter_below > 0 && left <= nudges.usage_meter_below) {
-    title = left === 0 ? 'Bugünlük tarif hakkın doldu' : `Bugün ${left} tarif hakkın kaldı`;
-    text = 'Premium ile sınırsız aç';
+    title = left === 0 ? t.usedUp : t.left(left);
+    text = t.unlimited;
   } else if (nudges.home_banner_after_days > 0 && nudges.home_banner_title && me?.createdAt) {
     const days = (now - new Date(me.createdAt).getTime()) / 86_400_000;
     if (days >= nudges.home_banner_after_days) {

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   title?: string;
@@ -31,6 +32,7 @@ function goBack() {
 /** The top bar of a screen. */
 export function ScreenHeader({ title, subtitle, leading = 'back', right, safeTop = true, onBack = goBack, tone = 'surface' }: Props) {
   const insets = useSafeAreaInsets();
+  const s = useStrings();
   const top = (safeTop ? insets.top : 0) + (leading === 'close' ? 16 : 8);
 
   if (leading === 'close') {
@@ -49,14 +51,14 @@ export function ScreenHeader({ title, subtitle, leading = 'back', right, safeTop
           ) : null}
         </View>
         {right}
-        <IconButton icon="close" label="Kapat" tone={tone === 'surface' ? 'surface' : 'muted'} onPress={onBack} />
+        <IconButton icon="close" label={s.common.actions.close} tone={tone === 'surface' ? 'surface' : 'muted'} onPress={onBack} />
       </View>
     );
   }
 
   return (
     <View style={[styles.bar, { paddingTop: top }]}>
-      <IconButton icon="chevron-back" label="Geri" tone={tone === 'surface' ? 'surface' : 'muted'} onPress={onBack} />
+      <IconButton icon="chevron-back" label={s.common.actions.back} tone={tone === 'surface' ? 'surface' : 'muted'} onPress={onBack} />
       <View style={styles.center}>
         {title ? (
           <Text variant="title3" numberOfLines={1} align="center" accessibilityRole="header">

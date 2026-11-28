@@ -4,11 +4,11 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { DislikesPicker } from '@/components/onboarding/dislikes-step';
 import { QuestionNote, QuestionStep } from '@/components/onboarding/question-step';
-import { COPY } from '@/components/onboarding/steps';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipWrap } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
-import { ALLERGY, DIET, type Allergy, type CookProfile, type Diet, type Option } from '@/lib/profile';
+import { useStrings } from '@/i18n';
+import { profileOptions, type Allergy, type CookProfile, type Diet, type Option } from '@/lib/profile';
 
 interface Props {
   profile: CookProfile;
@@ -22,23 +22,26 @@ interface Props {
  * Each part is optional; with nothing picked the button reads "Hiçbiri yok, devam".
  */
 export function AvoidStep({ profile, onChange, onNext, kicker }: Props) {
+  const s = useStrings();
+  const t = s.onboarding.avoid;
+  const options = profileOptions(s);
   const count = profile.diet.length + profile.allergies.length + profile.dislikes.length;
   const toggle = <T extends string>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
   return (
     <QuestionStep
       kicker={kicker}
-      title={COPY.avoid.title}
-      subtitle={COPY.avoid.subtitle}
-      footer={<Button title={count ? `Devam · ${count} seçili` : 'Hiçbiri yok, devam'} trailingIcon="arrow-forward" onPress={onNext} />}>
-      <Section title="Beslenme tarzın" delay={80}>
-        <EmojiChips options={DIET} values={profile.diet} onToggle={(v) => onChange({ diet: toggle(profile.diet, v as Diet) })} />
+      title={t.title}
+      subtitle={t.subtitle}
+      footer={<Button title={count ? s.onboarding.nextSelected(count) : t.none} trailingIcon="arrow-forward" onPress={onNext} />}>
+      <Section title={t.diet} delay={80}>
+        <EmojiChips options={options.diet} values={profile.diet} onToggle={(v) => onChange({ diet: toggle(profile.diet, v as Diet) })} />
       </Section>
-      <Section title="Alerji ya da hassasiyet" delay={160}>
-        <QuestionNote icon="shield-checkmark" text="Yapay Zeka Şefi bu malzemeleri tariflerinde hiç kullanmaz." />
-        <EmojiChips options={ALLERGY} values={profile.allergies} onToggle={(v) => onChange({ allergies: toggle(profile.allergies, v as Allergy) })} />
+      <Section title={t.allergies} delay={160}>
+        <QuestionNote icon="shield-checkmark" text={t.allergyNote} />
+        <EmojiChips options={options.allergy} values={profile.allergies} onToggle={(v) => onChange({ allergies: toggle(profile.allergies, v as Allergy) })} />
       </Section>
-      <Section title="Sevmediklerin" delay={240}>
+      <Section title={t.dislikes} delay={240}>
         <DislikesPicker values={profile.dislikes} onChange={(dislikes) => onChange({ dislikes })} />
       </Section>
     </QuestionStep>

@@ -4,6 +4,7 @@
 
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { recipeLang, strings, type Lang } from '@/i18n';
 import { api, ApiError, describeError, request } from '@/lib/api';
 import { searchKey, totalMinutes } from '@/lib/format';
 import type { CookProfile } from '@/lib/profile';
@@ -37,7 +38,10 @@ interface AdaptResponse {
 // The server may ask the model twice (a safety fix), each call up to about a minute.
 const ADAPT_TIMEOUT_MS = 160_000;
 
-/** Notes the backend stores per kind (internal/assistant/adapt_prompt.go). Used to mark the applied chip. */
+/**
+ * Notes the backend stores per kind (internal/assistant/adapt_prompt.go), in the language the
+ * adaptation was made in: Turkish, then English. Used to mark the applied chip.
+ */
 const NOTES: Record<string, AdaptKind> = {
   'Airfryer’a uyarlandı': 'airfryer',
   'Fırınsız yapıldı': 'no_oven',
@@ -46,6 +50,13 @@ const NOTES: Record<string, AdaptKind> = {
   'Vegan yapıldı': 'vegetarian',
   'Daha pratik yapıldı': 'quicker',
   'Çocuklar için uyarlandı': 'kid_friendly',
+  'Adapted for the air fryer': 'airfryer',
+  'Made without an oven': 'no_oven',
+  'Made lighter': 'lighter',
+  'Made vegetarian': 'vegetarian',
+  'Made vegan': 'vegetarian',
+  'Made quicker': 'quicker',
+  'Adapted for kids': 'kid_friendly',
 };
 
 /** The kind behind the entry's personal version, if a one-tap adaptation made it. */
@@ -95,63 +106,126 @@ export async function restoreVersion(client: QueryClient, entryId: string, previ
 
 // ---- which adaptations fit a recipe ----
 
-// Word lists are folded like searchKey(): "tavuğu" -> "tavugu". Stems cover the k->ğ change ("balığı").
-const MEAT_FISH = [
-  'et', 'dana', 'kuzu', 'koyun', 'kiyma', 'tavuk', 'tavug', 'hindi', 'pilic', 'ordek', 'sucuk', 'pastirma', 'salam',
-  'sosis', 'jambon', 'bacon', 'kavurma', 'ciger', 'bonfile', 'antrikot', 'biftek', 'kusbasi', 'kofte', 'doner',
-  'jelatin', 'bulyon', 'balik', 'balig', 'somon', 'ton', 'levrek', 'cupra', 'hamsi', 'sardalya', 'uskumru', 'palamut',
-  'lufer', 'alabalik', 'morina', 'karides', 'midye', 'kalamar', 'ahtapot', 'yengec', 'ancuez',
-];
-/** An ingredient with one of these is not meat even if it names one ("soya kıyması", "mercimek köftesi"). */
-const NOT_MEAT = ['sebze', 'soya', 'vegan', 'bitkisel', 'mercimek', 'nohut', 'bulgur', 'patates'];
-const RICH = ['yag', 'zeytinyag', 'tereyag', 'krema', 'kaymak', 'mayonez', 'seker', 'cikolata', 'peynir', 'kasar', 'sucuk', 'kizartma'];
-/** What a children's version changes: heat, alcohol and whole nuts. */
-const KID_UNFRIENDLY = ['pul biber', 'pulbiber', 'aci biber', 'isot', 'aci sos', 'chili', 'jalapeno', 'sarap', 'bira', 'likor', 'konyak', 'ceviz', 'findik', 'fistik'];
+// The rules read the recipe's own words, so there is one set per language a recipe is written in
+// (see recipeLang). Texts are folded like searchKey() first: "tavuğu" -> "tavugu".
+interface Rules {
+  meatFish: string[];
+  /** An ingredient with one of these is not meat even if it names one ("soya kıyması", "vegetable stock"). */
+  notMeat: string[];
+  rich: string[];
+  /** What a children's version changes: heat, alcohol and whole nuts. */
+  kidUnfriendly: string[];
+  /** Whether a word of the text is the list word, allowing for the language's endings. */
+  matches: (found: string, word: string) => boolean;
+  /** The title says the dish itself is fried. */
+  friedTitle: (title: string) => boolean;
+  /** Frying in plenty of oil, in an ingredient line or a step. */
+  deepFry: RegExp;
+  /** A step that fries the food itself, not just softens onions or garlic in a little oil. */
+  friesInStep: (step: string) => boolean;
+  airfryer: RegExp;
+  usesOven: (text: string) => boolean;
+  /** A step whose temperature is for oil or an airfryer, not an oven. */
+  notOvenHeat: RegExp;
+}
 
-/** Whole-word match on folded text; words of 3+ letters may carry a short Turkish suffix ("tavuğu"). */
-function hasWord(text: string, word: string): boolean {
+const TR_RULES: Rules = {
+  // Stems cover the k->ğ change ("balığı").
+  meatFish: [
+    'et', 'dana', 'kuzu', 'koyun', 'kiyma', 'tavuk', 'tavug', 'hindi', 'pilic', 'ordek', 'sucuk', 'pastirma', 'salam',
+    'sosis', 'jambon', 'bacon', 'kavurma', 'ciger', 'bonfile', 'antrikot', 'biftek', 'kusbasi', 'kofte', 'doner',
+    'jelatin', 'bulyon', 'balik', 'balig', 'somon', 'ton', 'levrek', 'cupra', 'hamsi', 'sardalya', 'uskumru', 'palamut',
+    'lufer', 'alabalik', 'morina', 'karides', 'midye', 'kalamar', 'ahtapot', 'yengec', 'ancuez',
+  ],
+  notMeat: ['sebze', 'soya', 'vegan', 'bitkisel', 'mercimek', 'nohut', 'bulgur', 'patates'],
+  rich: ['yag', 'zeytinyag', 'tereyag', 'krema', 'kaymak', 'mayonez', 'seker', 'cikolata', 'peynir', 'kasar', 'sucuk', 'kizartma'],
+  kidUnfriendly: ['pul biber', 'pulbiber', 'aci biber', 'isot', 'aci sos', 'chili', 'jalapeno', 'sarap', 'bira', 'likor', 'konyak', 'ceviz', 'findik', 'fistik'],
+  // Words of 3+ letters may carry a short Turkish suffix ("tavuğu").
+  matches: (found, word) => found === word || (word.length >= 3 && found.startsWith(word) && found.length - word.length <= 3),
+  friedTitle: (title) => hasWord(title, 'kizartma', TR_RULES.matches),
+  deepFry: /(kizgin|derin|bol|kizartma) yag|fritoz|kizartmak icin/,
+  friesInStep: (step) => /kizart/.test(step) && !/sogan|sarimsak|salca/.test(step),
+  airfryer: /air ?fryer|airfrayer/,
+  usesOven: (text) => /firin(?!siz)/.test(text),
+  notOvenHeat: /yag|kizart|air ?fryer/,
+};
+
+const EN_RULES: Rules = {
+  meatFish: [
+    'meat', 'beef', 'veal', 'lamb', 'mutton', 'pork', 'chicken', 'turkey', 'duck', 'sausage', 'salami', 'ham', 'bacon',
+    'pastrami', 'prosciutto', 'pepperoni', 'chorizo', 'liver', 'steak', 'sirloin', 'tenderloin', 'brisket', 'ribeye', 'mince',
+    'meatball', 'kebab', 'gelatin', 'gelatine', 'bouillon', 'fish', 'salmon', 'tuna', 'sea bass', 'bream', 'anchovy', 'anchovies',
+    'sardine', 'mackerel', 'bonito', 'trout', 'cod', 'shrimp', 'prawn', 'mussel', 'clam', 'oyster', 'scallop', 'squid', 'calamari',
+    'octopus', 'crab', 'lobster',
+  ],
+  notMeat: ['vegetable', 'veggie', 'soy', 'vegan', 'vegetarian', 'plant based', 'meatless', 'lentil', 'chickpea', 'bulgur', 'potato', 'mushroom'],
+  rich: ['oil', 'butter', 'ghee', 'lard', 'shortening', 'cream', 'mayonnaise', 'mayo', 'sugar', 'chocolate', 'cheese', 'cheddar', 'mozzarella', 'sausage', 'bacon'],
+  kidUnfriendly: [
+    'chili', 'chilli', 'chile', 'red pepper flakes', 'cayenne', 'hot sauce', 'hot pepper', 'jalapeno', 'sriracha', 'tabasco',
+    'wine', 'beer', 'liqueur', 'brandy', 'cognac', 'rum', 'vodka', 'whiskey', 'whisky', 'walnut', 'hazelnut', 'pistachio', 'peanut',
+  ],
+  // English only adds a plural: "ham" is not "hammer".
+  matches: (found, word) => found === word || found === `${word}s` || found === `${word}es`,
+  friedTitle: (title) => /\b(?:fried|fries|fritters?)\b/.test(title) && !/(?:stir|air|oven)[- ]?fr|fried (?:rice|eggs?|noodles)/.test(title),
+  deepFry: /(?:deep|shallow)[- ]?fr(?:y|ied|ying)|(?:hot|deep|frying|plenty of) oil|for frying/,
+  friesInStep: (step) => /\bfr(?:y|ies|ied|ying)\b/.test(step) && !/(?:stir|air)[- ]?fr|onion|garlic|tomato paste/.test(step),
+  airfryer: /air[- ]?fr(?:y|ied|yer)/,
+  // A Dutch oven is a pot, and "no-bake" says there is no oven.
+  usesOven: (text) => /\boven\b|\bbaked?\b/.test(text.replace(/dutch oven|no[- ]bake|no[- ]oven|oven[- ]free|without (?:an |the )?oven/g, ' ')),
+  notOvenHeat: /\boil\b|\bfr(?:y|ies|ied|ying)\b|air[- ]?fr/,
+};
+
+const RULES: Record<Lang, Rules> = { tr: TR_RULES, en: EN_RULES };
+
+const rulesOf = (recipe: Recipe) => RULES[recipeLang(recipe)];
+
+/** A recipe's own words folded for its rules: searchKey(), plus the accents English borrows ("jalapeño", "sauté"). */
+function fold(text: string, recipe: Recipe): string {
+  const key = searchKey(text);
+  return recipeLang(recipe) === 'en' ? key.replace(/ñ/g, 'n').replace(/[éè]/g, 'e') : key;
+}
+
+/** Whole-word match on folded text; `matches` says which endings a word may carry. */
+function hasWord(text: string, word: string, matches: Rules['matches']): boolean {
   const hay = text.split(/[^a-z0-9]+/).filter(Boolean);
   const needle = word.split(/[^a-z0-9]+/).filter(Boolean);
   for (let i = 0; i + needle.length <= hay.length; i++) {
-    const ok = needle.every((w, j) => {
-      const h = hay[i + j];
-      return h === w || (w.length >= 3 && h.startsWith(w) && h.length - w.length <= 3);
-    });
-    if (ok) return true;
+    if (needle.every((w, j) => matches(hay[i + j], w))) return true;
   }
   return false;
 }
 
 function ingredientTexts(recipe: Recipe): string[] {
-  return recipe.ingredient_groups.flatMap((g) => g.ingredients.map((i) => searchKey(`${i.name} ${i.original_text}`)));
+  return recipe.ingredient_groups.flatMap((g) => g.ingredients.map((i) => fold(`${i.name} ${i.original_text}`, recipe)));
 }
 
 /** Frying the food itself, not just softening onions or garlic in a little oil. */
 function fries(recipe: Recipe): boolean {
-  if (hasWord(searchKey(recipe.title), 'kizartma')) return true;
-  const deep = /(kizgin|derin|bol|kizartma) yag|fritoz|kizartmak icin/;
-  if (ingredientTexts(recipe).some((t) => deep.test(t))) return true;
+  const rules = rulesOf(recipe);
+  if (rules.friedTitle(fold(recipe.title, recipe))) return true;
+  if (ingredientTexts(recipe).some((t) => rules.deepFry.test(t))) return true;
   return recipe.steps.some((s) => {
-    const t = searchKey(s.text);
-    if (deep.test(t)) return true;
-    return /kizart/.test(t) && !/sogan|sarimsak|salca/.test(t);
+    const t = fold(s.text, recipe);
+    return rules.deepFry.test(t) || rules.friesInStep(t);
   });
 }
 
 function usesAirfryer(recipe: Recipe): boolean {
-  const text = searchKey([recipe.title, ...recipe.equipment, ...recipe.steps.map((s) => s.text)].join(' '));
-  return /air ?fryer|airfrayer/.test(text);
+  const text = fold([recipe.title, ...recipe.equipment, ...recipe.steps.map((s) => s.text)].join(' '), recipe);
+  return rulesOf(recipe).airfryer.test(text);
 }
 
 function usesOven(recipe: Recipe): boolean {
-  const text = searchKey([recipe.title, ...recipe.equipment, ...recipe.steps.map((s) => s.text)].join(' '));
-  if (/firin(?!siz)/.test(text)) return true;
+  const rules = rulesOf(recipe);
+  const text = fold([recipe.title, ...recipe.equipment, ...recipe.steps.map((s) => s.text)].join(' '), recipe);
+  if (rules.usesOven(text)) return true;
   // A temperature on a step that is not frying or airfryer is an oven temperature.
-  return recipe.steps.some((s) => s.temperature_c != null && !/yag|kizart|air ?fryer/.test(searchKey(s.text)));
+  return recipe.steps.some((s) => s.temperature_c != null && !rules.notOvenHeat.test(fold(s.text, recipe)));
 }
 
 function hasMeatOrFish(recipe: Recipe): boolean {
-  return ingredientTexts(recipe).some((t) => !NOT_MEAT.some((w) => hasWord(t, w)) && MEAT_FISH.some((w) => hasWord(t, w)));
+  const { meatFish, notMeat, matches } = rulesOf(recipe);
+  return ingredientTexts(recipe).some((t) => !notMeat.some((w) => hasWord(t, w, matches)) && meatFish.some((w) => hasWord(t, w, matches)));
 }
 
 /**
@@ -166,23 +240,18 @@ export function adaptOptions(recipe: Recipe, profile: CookProfile | undefined, a
   const family = profile?.household === 'family' || profile?.household === 'crowd' || (profile?.goals.includes('family') ?? false);
   const texts = ingredientTexts(recipe);
   const minutes = totalMinutes(recipe);
+  const { rich, kidUnfriendly, matches } = rulesOf(recipe);
 
   const fits: Record<AdaptKind, boolean> = {
     airfryer: !airfryer && (oven || fries(recipe)),
     no_oven: oven || airfryer,
-    lighter: recipe.category !== 'drink' && (fries(recipe) || texts.some((t) => RICH.some((w) => hasWord(t, w)))),
+    lighter: recipe.category !== 'drink' && (fries(recipe) || texts.some((t) => rich.some((w) => hasWord(t, w, matches)))),
     vegetarian: !recipe.dietary.includes('vegetarian') && !recipe.dietary.includes('vegan') && hasMeatOrFish(recipe),
     quicker: minutes != null && minutes > 30,
-    kid_friendly: family && texts.some((t) => KID_UNFRIENDLY.some((w) => hasWord(t, w))),
+    kid_friendly: family && texts.some((t) => kidUnfriendly.some((w) => hasWord(t, w, matches))),
   };
-  const labels: Record<AdaptKind, string> = {
-    airfryer: 'Airfryer’a çevir',
-    no_oven: 'Fırınsız yap',
-    lighter: 'Daha hafif',
-    vegetarian: vegan ? 'Vegan yap' : 'Vejetaryen yap',
-    quicker: 'Daha pratik',
-    kid_friendly: 'Çocuklar için',
-  };
+  const kinds = strings().assistant.adapt.kinds;
+  const labels: Record<AdaptKind, string> = { ...kinds, vegetarian: vegan ? kinds.vegan : kinds.vegetarian };
   const order: AdaptKind[] = ['airfryer', 'no_oven', 'lighter', 'vegetarian', 'quicker', 'kid_friendly'];
   return order.filter((k) => fits[k] || k === applied).map((kind) => ({ kind, label: labels[kind] }));
 }
@@ -190,17 +259,18 @@ export function adaptOptions(recipe: Recipe, profile: CookProfile | undefined, a
 /** Toast text for a failed adaptation; `retry` is false when trying again cannot help. */
 export function describeAdaptError(err: unknown): { title: string; message: string; retry: boolean } {
   const code = err instanceof ApiError ? err.code : 'UNKNOWN';
+  const t = strings().assistant.adapt.errors;
   switch (code) {
     case 'ADAPT_NOT_POSSIBLE':
-      return { title: 'Bu tarife uymuyor', message: err instanceof Error ? err.message : 'Bu uyarlama bu tarif için uygun değil.', retry: false };
+      return { title: t.notPossible.title, message: err instanceof Error ? err.message : t.notPossible.message, retry: false };
     case 'ADAPT_UNSAFE':
-      return { title: 'Uygun bir sürüm çıkmadı', message: 'Alerji ve beslenme tercihlerine uymayan bir şey çıktı, kaydetmedik.', retry: true };
+      return { ...t.unsafe, retry: true };
     case 'RECIPE_AGENT_ERROR':
     case 'RECIPE_AGENT_AUTH_FAILED':
-      return { title: 'Tarif uyarlanamadı', message: 'Yapay zeka şu an tarifi uyarlayamadı.', retry: true };
+      return { ...t.failed, retry: true };
     case 'ASSISTANT_NOT_CONFIGURED':
     case 'RECIPE_AGENT_NOT_CONFIGURED':
-      return { title: 'Uyarlama şu an kapalı', message: 'Sunucuda yapay zeka ayarlı değil.', retry: false };
+      return { ...t.off, retry: false };
     default: {
       const { title, message } = describeError(err);
       return { title, message, retry: code !== 'RECIPE_NOT_FOUND' };

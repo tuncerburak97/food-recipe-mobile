@@ -1,6 +1,8 @@
 // The cooking profile collected in onboarding. Codes mirror recipe-backend internal/store/profile.go
 // and the AI chef's directive (internal/chef/prompt.go): change them together.
 
+import { strings, stringsFor, type Strings } from '@/i18n';
+
 export type Household = 'solo' | 'couple' | 'family' | 'crowd';
 export type CookingFrequency = 'rarely' | 'weekly' | 'most_days' | 'daily';
 export type Skill = 'beginner' | 'home' | 'confident' | 'chef';
@@ -38,126 +40,153 @@ export interface Option<T extends string | number> {
   hint?: string;
 }
 
-export const HOUSEHOLD: Option<Household>[] = [
-  { value: 'solo', label: 'Sadece kendim', emoji: '🙋', hint: '1 kişi' },
-  { value: 'couple', label: 'İki kişiyiz', emoji: '👫', hint: '2 kişi' },
-  { value: 'family', label: 'Aile sofrası', emoji: '👨‍👩‍👧', hint: '3–4 kişi' },
-  { value: 'crowd', label: 'Kalabalığız', emoji: '🎉', hint: '5+ kişi' },
-];
+/**
+ * The answers of every question, with their texts in the language of `s`. A component passes its
+ * `useStrings()`, so the answers are drawn again when the language changes.
+ */
+export function profileOptions(s: Strings) {
+  const t = s.profile;
+  const household: Option<Household>[] = [
+    { value: 'solo', label: t.household.solo, emoji: '🙋', hint: t.householdHint.solo },
+    { value: 'couple', label: t.household.couple, emoji: '👫', hint: t.householdHint.couple },
+    { value: 'family', label: t.household.family, emoji: '👨‍👩‍👧', hint: t.householdHint.family },
+    { value: 'crowd', label: t.household.crowd, emoji: '🎉', hint: t.householdHint.crowd },
+  ];
+  const frequency: Option<CookingFrequency>[] = [
+    { value: 'rarely', label: t.frequency.rarely, emoji: '🌙' },
+    { value: 'weekly', label: t.frequency.weekly, emoji: '📅' },
+    { value: 'most_days', label: t.frequency.most_days, emoji: '🔥' },
+    { value: 'daily', label: t.frequency.daily, emoji: '👩‍🍳' },
+  ];
+  const skill: Option<Skill>[] = [
+    { value: 'beginner', label: t.skill.beginner, emoji: '🐣', hint: t.skillHint.beginner },
+    { value: 'home', label: t.skill.home, emoji: '🍳', hint: t.skillHint.home },
+    { value: 'confident', label: t.skill.confident, emoji: '🔪', hint: t.skillHint.confident },
+    { value: 'chef', label: t.skill.chef, emoji: '👨‍🍳', hint: t.skillHint.chef },
+  ];
+  const minutes: Option<number>[] = [
+    { value: 15, label: t.minutes.m15, emoji: '⚡' },
+    { value: 30, label: t.minutes.m30, emoji: '⏱️' },
+    { value: 45, label: t.minutes.m45, emoji: '🍲' },
+    { value: 60, label: t.minutes.m60, emoji: '🕰️' },
+  ];
+  const diet: Option<Diet>[] = [
+    { value: 'vegetarian', label: t.diet.vegetarian, emoji: '🥦' },
+    { value: 'vegan', label: t.diet.vegan, emoji: '🌱' },
+    { value: 'pescatarian', label: t.diet.pescatarian, emoji: '🐟' },
+    { value: 'halal', label: t.diet.halal, emoji: '☪️' },
+    { value: 'gluten_free', label: t.diet.gluten_free, emoji: '🌾' },
+    { value: 'dairy_free', label: t.diet.dairy_free, emoji: '🥛' },
+    { value: 'low_carb', label: t.diet.low_carb, emoji: '🥩' },
+    { value: 'high_protein', label: t.diet.high_protein, emoji: '💪' },
+  ];
+  const allergy: Option<Allergy>[] = [
+    { value: 'nuts', label: t.allergy.nuts, emoji: '🌰' },
+    { value: 'peanuts', label: t.allergy.peanuts, emoji: '🥜' },
+    { value: 'dairy', label: t.allergy.dairy, emoji: '🧀' },
+    { value: 'egg', label: t.allergy.egg, emoji: '🥚' },
+    { value: 'seafood', label: t.allergy.seafood, emoji: '🦐' },
+    { value: 'gluten', label: t.allergy.gluten, emoji: '🍞' },
+    { value: 'sesame', label: t.allergy.sesame, emoji: '🫘' },
+    { value: 'soy', label: t.allergy.soy, emoji: '🫛' },
+  ];
+  const cuisine: Option<Cuisine>[] = [
+    { value: 'turkish', label: t.cuisine.turkish, emoji: '🫕' },
+    { value: 'mediterranean', label: t.cuisine.mediterranean, emoji: '🫒' },
+    { value: 'italian', label: t.cuisine.italian, emoji: '🍝' },
+    { value: 'asian', label: t.cuisine.asian, emoji: '🍜' },
+    { value: 'mexican', label: t.cuisine.mexican, emoji: '🌮' },
+    { value: 'indian', label: t.cuisine.indian, emoji: '🍛' },
+    { value: 'middle_eastern', label: t.cuisine.middle_eastern, emoji: '🧆' },
+    { value: 'french', label: t.cuisine.french, emoji: '🥐' },
+    { value: 'street', label: t.cuisine.street, emoji: '🌯' },
+  ];
+  const spice: Option<Spice>[] = [
+    { value: 'none', label: t.spice.none, emoji: '🧊' },
+    { value: 'mild', label: t.spice.mild, emoji: '🌶️' },
+    { value: 'medium', label: t.spice.medium, emoji: '🌶️🌶️' },
+    { value: 'hot', label: t.spice.hot, emoji: '🔥' },
+  ];
+  const equipment: Option<Equipment>[] = [
+    { value: 'oven', label: t.equipment.oven, emoji: '♨️' },
+    { value: 'airfryer', label: t.equipment.airfryer, emoji: '🍟' },
+    { value: 'microwave', label: t.equipment.microwave, emoji: '📡' },
+    { value: 'blender', label: t.equipment.blender, emoji: '🥤' },
+    { value: 'mixer', label: t.equipment.mixer, emoji: '🎂' },
+    { value: 'pressure_cooker', label: t.equipment.pressure_cooker, emoji: '🍲' },
+    { value: 'grill', label: t.equipment.grill, emoji: '🔥' },
+    { value: 'cast_iron', label: t.equipment.cast_iron, emoji: '🍳' },
+  ];
+  const goals: Option<Goal>[] = [
+    { value: 'quick', label: t.goal.quick, emoji: '⚡' },
+    { value: 'healthy', label: t.goal.healthy, emoji: '🥗' },
+    { value: 'budget', label: t.goal.budget, emoji: '💸' },
+    { value: 'explore', label: t.goal.explore, emoji: '🧭' },
+    { value: 'lose_weight', label: t.goal.lose_weight, emoji: '⚖️' },
+    { value: 'build_muscle', label: t.goal.build_muscle, emoji: '🏋️' },
+    { value: 'less_waste', label: t.goal.less_waste, emoji: '♻️' },
+    { value: 'family', label: t.goal.family, emoji: '🏡' },
+  ];
+  const budget: Option<Budget>[] = [
+    { value: 'low', label: t.budget.low, emoji: '🪙', hint: t.budgetHint.low },
+    { value: 'medium', label: t.budget.medium, emoji: '💳', hint: t.budgetHint.medium },
+    { value: 'high', label: t.budget.high, emoji: '💎', hint: t.budgetHint.high },
+  ];
+  return { household, frequency, skill, minutes, diet, allergy, cuisine, spice, equipment, goals, budget };
+}
 
-export const FREQUENCY: Option<CookingFrequency>[] = [
-  { value: 'rarely', label: 'Ara sıra', emoji: '🌙' },
-  { value: 'weekly', label: 'Haftada birkaç kez', emoji: '📅' },
-  { value: 'most_days', label: 'Neredeyse her gün', emoji: '🔥' },
-  { value: 'daily', label: 'Her gün', emoji: '👩‍🍳' },
-];
+type Tables = ReturnType<typeof profileOptions>;
 
-export const SKILL: Option<Skill>[] = [
-  { value: 'beginner', label: 'Yeni başlıyorum', emoji: '🐣', hint: 'Basit ve adım adım tarifler' },
-  { value: 'home', label: 'Ev yemeklerini yaparım', emoji: '🍳', hint: 'Günlük yemeklerde rahatım' },
-  { value: 'confident', label: 'Deneyimliyim', emoji: '🔪', hint: 'Yeni teknikleri denerim' },
-  { value: 'chef', label: 'Çok deneyimliyim', emoji: '👨‍🍳', hint: 'Zorlu tariflerden çekinmem' },
-];
+/**
+ * One of the tables above for code that keeps it in a constant (`labelOf(DIET, x)`, `.map((o) => o.label)`):
+ * the same rows, their texts read in the app's language each time they are used.
+ */
+function live<K extends keyof Tables>(table: K): Tables[K] {
+  const rows: Option<string | number>[] = profileOptions(strings())[table];
+  return rows.map(({ value, emoji }, i) => ({
+    value,
+    emoji,
+    get label() { return profileOptions(strings())[table][i].label; },
+    get hint() { return profileOptions(strings())[table][i].hint; },
+  })) as Tables[K];
+}
 
-export const MINUTES: Option<number>[] = [
-  { value: 15, label: '15 dakika', emoji: '⚡' },
-  { value: 30, label: '30 dakika', emoji: '⏱️' },
-  { value: 45, label: '45 dakika', emoji: '🍲' },
-  { value: 60, label: '1 saat ve üstü', emoji: '🕰️' },
-];
-
-export const DIET: Option<Diet>[] = [
-  { value: 'vegetarian', label: 'Vejetaryen', emoji: '🥦' },
-  { value: 'vegan', label: 'Vegan', emoji: '🌱' },
-  { value: 'pescatarian', label: 'Pesketaryen', emoji: '🐟' },
-  { value: 'halal', label: 'Helal', emoji: '☪️' },
-  { value: 'gluten_free', label: 'Glutensiz', emoji: '🌾' },
-  { value: 'dairy_free', label: 'Laktozsuz', emoji: '🥛' },
-  { value: 'low_carb', label: 'Düşük karbonhidrat', emoji: '🥩' },
-  { value: 'high_protein', label: 'Yüksek protein', emoji: '💪' },
-];
-
-export const ALLERGY: Option<Allergy>[] = [
-  { value: 'nuts', label: 'Kuruyemiş', emoji: '🌰' },
-  { value: 'peanuts', label: 'Yer fıstığı', emoji: '🥜' },
-  { value: 'dairy', label: 'Süt ürünleri', emoji: '🧀' },
-  { value: 'egg', label: 'Yumurta', emoji: '🥚' },
-  { value: 'seafood', label: 'Deniz ürünleri', emoji: '🦐' },
-  { value: 'gluten', label: 'Gluten', emoji: '🍞' },
-  { value: 'sesame', label: 'Susam', emoji: '🫘' },
-  { value: 'soy', label: 'Soya', emoji: '🫛' },
-];
-
-/** Common dislikes offered as quick picks; the user can also type their own. */
-export const DISLIKE_SUGGESTIONS = ['Mantar', 'Patlıcan', 'Kişniş', 'Zeytin', 'Sakatat', 'Bamya', 'Kereviz', 'Soğan', 'Sarımsak', 'Acı biber', 'Ciğer', 'Brokoli'];
-
-export const CUISINE: Option<Cuisine>[] = [
-  { value: 'turkish', label: 'Türk ev yemekleri', emoji: '🫕' },
-  { value: 'mediterranean', label: 'Akdeniz', emoji: '🫒' },
-  { value: 'italian', label: 'İtalyan', emoji: '🍝' },
-  { value: 'asian', label: 'Uzak Doğu', emoji: '🍜' },
-  { value: 'mexican', label: 'Meksika', emoji: '🌮' },
-  { value: 'indian', label: 'Hint', emoji: '🍛' },
-  { value: 'middle_eastern', label: 'Orta Doğu', emoji: '🧆' },
-  { value: 'french', label: 'Fransız', emoji: '🥐' },
-  { value: 'street', label: 'Sokak lezzetleri', emoji: '🌯' },
-];
-
-export const SPICE: Option<Spice>[] = [
-  { value: 'none', label: 'Acısız', emoji: '🧊' },
-  { value: 'mild', label: 'Az acı', emoji: '🌶️' },
-  { value: 'medium', label: 'Orta acı', emoji: '🌶️🌶️' },
-  { value: 'hot', label: 'Bol acı', emoji: '🔥' },
-];
-
-export const EQUIPMENT: Option<Equipment>[] = [
-  { value: 'oven', label: 'Fırın', emoji: '♨️' },
-  { value: 'airfryer', label: 'Airfryer', emoji: '🍟' },
-  { value: 'microwave', label: 'Mikrodalga', emoji: '📡' },
-  { value: 'blender', label: 'Blender', emoji: '🥤' },
-  { value: 'mixer', label: 'Mikser', emoji: '🎂' },
-  { value: 'pressure_cooker', label: 'Düdüklü tencere', emoji: '🍲' },
-  { value: 'grill', label: 'Izgara / mangal', emoji: '🔥' },
-  { value: 'cast_iron', label: 'Döküm tava', emoji: '🍳' },
-];
-
-export const GOALS: Option<Goal>[] = [
-  { value: 'quick', label: 'Pratik ve hızlı', emoji: '⚡' },
-  { value: 'healthy', label: 'Sağlıklı beslenmek', emoji: '🥗' },
-  { value: 'budget', label: 'Bütçe dostu', emoji: '💸' },
-  { value: 'explore', label: 'Yeni tatlar keşfetmek', emoji: '🧭' },
-  { value: 'lose_weight', label: 'Kilo vermek', emoji: '⚖️' },
-  { value: 'build_muscle', label: 'Kas yapmak', emoji: '🏋️' },
-  { value: 'less_waste', label: 'İsrafı azaltmak', emoji: '♻️' },
-  { value: 'family', label: 'Aile için yemek', emoji: '🏡' },
-];
-
-export const BUDGET: Option<Budget>[] = [
-  { value: 'low', label: 'Ekonomik', emoji: '🪙', hint: 'Uygun fiyatlı malzemeler' },
-  { value: 'medium', label: 'Dengeli', emoji: '💳', hint: 'Fiyat ve lezzet dengesi' },
-  { value: 'high', label: 'Esnek', emoji: '💎', hint: 'Kaliteli malzemeye öncelik' },
-];
+export const HOUSEHOLD = live('household');
+export const FREQUENCY = live('frequency');
+export const SKILL = live('skill');
+export const MINUTES = live('minutes');
+export const DIET = live('diet');
+export const ALLERGY = live('allergy');
+export const CUISINE = live('cuisine');
+export const SPICE = live('spice');
+export const EQUIPMENT = live('equipment');
+export const GOALS = live('goals');
+export const BUDGET = live('budget');
 
 export function labelOf<T extends string | number>(options: Option<T>[], value: T | undefined): string | undefined {
   return options.find((o) => o.value === value)?.label;
 }
 
-/** A playful title from the answers, shown at the end of onboarding. */
-export function personaFor(p: CookProfile): { title: string; emoji: string; line: string } {
+type Persona = keyof Strings['profile']['persona'];
+
+function personaOf(p: CookProfile): { key: Persona; emoji: string } {
   const g = new Set(p.goals);
-  if (p.skill === 'chef' || (p.skill === 'confident' && g.has('explore')))
-    return { title: 'Gurme Kaşif', emoji: '🧭', line: 'Yeni tatların peşindesin; sana cesur ama yapılabilir tarifler getireceğiz.' };
-  if (g.has('build_muscle') || p.diet.includes('high_protein'))
-    return { title: 'Protein Avcısı', emoji: '💪', line: 'Doyurucu, proteini bol ve pratik tabaklar seni bekliyor.' };
-  if (g.has('healthy') || g.has('lose_weight'))
-    return { title: 'Hafif ve Lezzetli', emoji: '🥗', line: 'Sağlıklı ama asla sıkıcı olmayan tarifler hazırlayacağız.' };
-  if (p.household === 'family' || p.household === 'crowd' || g.has('family'))
-    return { title: 'Sofra Kurucu', emoji: '🏡', line: 'Kalabalık sofralar için herkesin seveceği tarifler senden.' };
-  if (g.has('budget') || g.has('less_waste'))
-    return { title: 'Akıllı Mutfak Ustası', emoji: '♻️', line: 'Elindekini en iyi şekilde değerlendiren, cebi yormayan tarifler.' };
-  if (g.has('quick') || (p.weeknight_minutes ?? 60) <= 15)
-    return { title: 'Pratik Lezzet Avcısı', emoji: '⚡', line: 'Az zamanda çok lezzet: hızlı, tek tavalık tarifler senin için.' };
-  if (p.skill === 'beginner')
-    return { title: 'Mutfağın Yeni Yıldızı', emoji: '🌟', line: 'Adım adım, korkmadan; ilk tariflerin harika olacak.' };
-  return { title: 'Ev Lezzetleri Sever', emoji: '🫕', line: 'Sıcacık, tanıdık ama her seferinde biraz farklı tarifler.' };
+  if (p.skill === 'chef' || (p.skill === 'confident' && g.has('explore'))) return { key: 'explorer', emoji: '🧭' };
+  if (g.has('build_muscle') || p.diet.includes('high_protein')) return { key: 'protein', emoji: '💪' };
+  if (g.has('healthy') || g.has('lose_weight')) return { key: 'light', emoji: '🥗' };
+  if (p.household === 'family' || p.household === 'crowd' || g.has('family')) return { key: 'host', emoji: '🏡' };
+  if (g.has('budget') || g.has('less_waste')) return { key: 'thrifty', emoji: '♻️' };
+  if (g.has('quick') || (p.weeknight_minutes ?? 60) <= 15) return { key: 'quick', emoji: '⚡' };
+  if (p.skill === 'beginner') return { key: 'beginner', emoji: '🌟' };
+  return { key: 'home', emoji: '🫕' };
+}
+
+/**
+ * A playful title from the answers, shown at the end of onboarding. `title` and `line` are in the
+ * app's language; `saved` is what goes to the server and to analytics as `profile.persona`: always
+ * the Turkish title, so the same persona is one value whatever language the app is in.
+ */
+export function personaFor(p: CookProfile): { title: string; emoji: string; line: string; saved: string } {
+  const { key, emoji } = personaOf(p);
+  return { ...strings().profile.persona[key], emoji, saved: stringsFor('tr').profile.persona[key].title };
 }

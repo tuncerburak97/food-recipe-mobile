@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useAgentTurns } from '@/hooks/use-agent-chat';
+import { useStrings } from '@/i18n';
 import { HOME_CAPABILITIES } from '@/lib/agent/capabilities';
 import { useAssistantExamples } from '@/hooks/use-assistant-examples';
 
@@ -30,6 +31,7 @@ const EXAMPLE_MS = 3200;
  * title go back to the last one.
  */
 export function AssistantHero() {
+  const texts = useStrings().home.assistant;
   const [tick, setTick] = useState(0);
   const talking = useAgentTurns().length > 0;
   // The box turns through one example per capability, with the app's data ("@hesap tariflerini getir").
@@ -48,24 +50,24 @@ export function AssistantHero() {
 
       <View style={styles.top}>
         <ChefAvatar size={40} ring />
-        <Pressable onPress={() => router.push('/agent')} accessibilityRole="button" accessibilityLabel="Yapay Zeka Şefi sohbetini aç" style={styles.titles}>
+        <Pressable onPress={() => router.push('/agent')} accessibilityRole="button" accessibilityLabel={texts.openLabel} style={styles.titles}>
           <Text variant="overline" tint={SOFT}>
-            YAPAY ZEKA ŞEFİ
+            {texts.overline}
           </Text>
           <Text variant="title2" tint={INK} numberOfLines={1}>
-            Ne pişirelim?
+            {texts.title}
           </Text>
         </Pressable>
         {talking ? (
           <Pressable
             onPress={() => router.push('/agent')}
             accessibilityRole="button"
-            accessibilityLabel="Sohbete dön"
+            accessibilityLabel={texts.backToChat}
             hitSlop={8}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Icon name="chatbubble-ellipses-outline" size={14} color={INK} />
             <Text variant="caption" tint={INK}>
-              Sohbete dön
+              {texts.backToChat}
             </Text>
           </Pressable>
         ) : null}
@@ -75,7 +77,7 @@ export function AssistantHero() {
         <Pressable
           onPress={() => router.push({ pathname: '/agent', params: { focus: '1' } })}
           accessibilityRole="search"
-          accessibilityLabel="Yapay Zeka Şefi’ne yaz"
+          accessibilityLabel={texts.writeLabel}
           style={({ pressed }) => [styles.ask, pressed && styles.pressed]}>
           <Icon name="sparkles" size={18} color={ACCENT} />
           <Animated.View key={example} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} style={styles.flex}>
@@ -87,7 +89,7 @@ export function AssistantHero() {
         <Pressable
           onPress={() => router.push({ pathname: '/agent', params: { voice: '1' } })}
           accessibilityRole="button"
-          accessibilityLabel="Sesle sor"
+          accessibilityLabel={texts.voiceLabel}
           hitSlop={6}
           style={({ pressed }) => [styles.go, pressed && styles.pressed]}>
           <Icon name="mic" size={20} color={INK} />

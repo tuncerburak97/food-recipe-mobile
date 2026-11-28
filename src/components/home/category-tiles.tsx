@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { categoryIcon, categoryLabel } from '@/constants/categories';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import type { CategoryCount } from '@/lib/types';
 
 const COLUMNS = 2;
@@ -36,14 +37,15 @@ export function CategoryTiles({ counts }: { counts: CategoryCount[] }) {
 
 function CategoryTile({ category, count }: CategoryCount) {
   const { colors } = useTheme();
+  const s = useStrings();
   const label = categoryLabel(category);
   return (
     <PressableScale
       haptic
       onPress={() => router.navigate({ pathname: '/search', params: { category } })}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${count} tarif`}
-      accessibilityHint="Bu kategorideki tarifleri gösterir"
+      accessibilityLabel={s.home.category.label(label, count)}
+      accessibilityHint={s.home.category.hint}
       style={[styles.tile, { backgroundColor: colors.surfaceMuted }]}>
       <View style={[styles.well, { backgroundColor: colors.surface }]}>
         <Icon name={categoryIcon(category)} size={18} color={colors.text} />
@@ -53,7 +55,7 @@ function CategoryTile({ category, count }: CategoryCount) {
           {label}
         </Text>
         <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-          {count} tarif
+          {s.common.words.recipes(count)}
         </Text>
       </View>
     </PressableScale>

@@ -7,6 +7,7 @@ import { RecipeCard } from '@/components/recipe/recipe-card';
 import { ListGroup, ListRow } from '@/components/ui/list';
 import { SectionHeader } from '@/components/ui/section-header';
 import { ScreenPadding } from '@/constants/theme';
+import { useStrings } from '@/i18n';
 import { refreshKitchenMatches, useKitchenSuggestions, usePantry, useShopping } from '@/lib/kitchen';
 import { useMe } from '@/lib/queries';
 
@@ -20,6 +21,8 @@ const RAIL_CARD = 156;
  * their own first) and two compact rows. Without one: a single row that invites them to fill it.
  */
 export function KitchenShortcuts() {
+  const s = useStrings();
+  const t = s.home.kitchen;
   const client = useQueryClient();
   const me = useMe().data;
   const pantry = usePantry();
@@ -48,11 +51,11 @@ export function KitchenShortcuts() {
         <ListRow
           first
           icon="file-tray-stacked-outline"
-          title="Dolabını oluştur"
-          subtitle="Evde olanları ekle, bu akşam ne yapabileceğini gösterelim"
+          title={t.buildPantry}
+          subtitle={t.buildPantryHint}
           onPress={openPantry}
         />
-        {shoppingLeft > 0 ? <ListRow icon="cart-outline" title="Alışveriş listesi" value={`${shoppingLeft} ürün`} onPress={openShopping} /> : null}
+        {shoppingLeft > 0 ? <ListRow icon="cart-outline" title={t.shopping} value={t.shoppingItems(shoppingLeft)} onPress={openShopping} /> : null}
       </ListGroup>
     );
   }
@@ -62,7 +65,7 @@ export function KitchenShortcuts() {
     <View style={styles.wrap}>
       {items.length > 0 ? (
         <View style={styles.section}>
-          <SectionHeader title="Bu akşam yapabileceklerin" subtitle="Dolabındakilerle, en fazla bir eksikle" />
+          <SectionHeader title={t.tonight} subtitle={t.tonightHint} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.rail}>
             {items.map((s) => (
               <RecipeCard key={s.entry.id} entry={s.entry} width={RAIL_CARD} mine={s.saved} />
@@ -74,14 +77,14 @@ export function KitchenShortcuts() {
         <ListRow
           first
           icon="file-tray-stacked-outline"
-          title="Dolabım"
-          value={pantry.data ? `${pantryCount} malzeme` : undefined}
+          title={t.pantry}
+          value={pantry.data ? s.common.words.ingredients(pantryCount) : undefined}
           onPress={openPantry}
         />
         <ListRow
           icon="cart-outline"
-          title="Alışveriş listesi"
-          value={shopping.data ? (shoppingLeft > 0 ? `${shoppingLeft} ürün` : 'Boş') : undefined}
+          title={t.shopping}
+          value={shopping.data ? (shoppingLeft > 0 ? t.shoppingItems(shoppingLeft) : t.shoppingEmpty) : undefined}
           onPress={openShopping}
         />
       </ListGroup>

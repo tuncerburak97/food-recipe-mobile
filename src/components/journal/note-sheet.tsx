@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { NOTE_MAX, type CookRating } from '@/lib/journal';
 
 interface Props {
@@ -51,6 +52,7 @@ export function NoteSheet({ visible, onClose, ...rest }: Props) {
 
 function Body({ title, subtitle, initialNote, withRating, initialRating, submitLabel, busy, error, onSubmit, onClose, onDelete }: Omit<Props, 'visible'>) {
   const { colors } = useTheme();
+  const s = useStrings();
   const [note, setNote] = useState(initialNote ?? '');
   const [rating, setRating] = useState(initialRating);
 
@@ -61,23 +63,23 @@ function Body({ title, subtitle, initialNote, withRating, initialRating, submitL
         {withRating ? (
           <View style={styles.section}>
             <Text variant="subhead" weight="600" color="textSecondary">
-              Nasıl oldu?
+              {s.journal.form.howWasIt}
             </Text>
             <RatingPicker value={rating} onChange={setRating} />
           </View>
         ) : null}
         <TextField
-          label="Bir dahaki sefere"
+          label={s.journal.form.nextTime}
           value={note}
           onChangeText={setNote}
-          placeholder="Örneğin: tuzu az koy, 5 dk fazla pişir"
+          placeholder={s.journal.form.example}
           multiline
           autoFocus={!withRating}
           maxLength={NOTE_MAX}
-          help="Tarifi tekrar açtığında en üstte görünür."
+          help={s.journal.form.noteHelp}
           error={error}
         />
-        {onDelete ? <Button title="Bu kaydı sil" icon="trash-outline" variant="danger" size="md" onPress={onDelete} disabled={busy} style={styles.delete} /> : null}
+        {onDelete ? <Button title={s.journal.deleteLog} icon="trash-outline" variant="danger" size="md" onPress={onDelete} disabled={busy} style={styles.delete} /> : null}
       </ScrollView>
       <StickyFooter>
         <Button title={submitLabel} loading={busy} onPress={() => onSubmit({ note: note.trim(), rating })} />

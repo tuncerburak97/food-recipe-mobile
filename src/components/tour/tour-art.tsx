@@ -10,6 +10,7 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 
 /**
@@ -74,21 +75,22 @@ function Meta({ icon, text }: { icon: IconName; text: string }) {
 
 /** 1: what you have becomes a recipe that suits you. */
 export function PantryArt() {
+  const t = useStrings().tour.art.pantry;
   return (
     <Frame>
       <Panel>
         <View style={styles.spread}>
           <Text variant="overline" color="textTertiary">
-            {upperTr('Elindekiler')}
+            {upperTr(t.title)}
           </Text>
           <Text variant="footnote" color="textTertiary">
-            3 malzeme
+            {t.count}
           </Text>
         </View>
         <ChipWrap>
-          <Chip label="Kabak" tone="sunken" size="sm" removable />
-          <Chip label="Yumurta" tone="sunken" size="sm" removable />
-          <Chip label="Beyaz peynir" tone="sunken" size="sm" removable />
+          {t.items.map((item) => (
+            <Chip key={item} label={item} tone="sunken" size="sm" removable />
+          ))}
         </ChipWrap>
       </Panel>
       <Connector />
@@ -96,10 +98,10 @@ export function PantryArt() {
         <Thumb size={64} />
         <View style={styles.flexGap}>
           <Text variant="title3" numberOfLines={2}>
-            Peynirli Kabak Yatağında Yumurta
+            {t.recipe}
           </Text>
-          <Meta icon="time-outline" text="30 dk · 2 kişilik · Kolay" />
-          <Tag tone="success" icon="checkmark-circle" label="Alerjilerine uygun" style={styles.tag} />
+          <Meta icon="time-outline" text={t.meta} />
+          <Tag tone="success" icon="checkmark-circle" label={t.tag} style={styles.tag} />
         </View>
       </Panel>
     </Frame>
@@ -109,6 +111,8 @@ export function PantryArt() {
 /** 2: a pasted video link becomes a tidy recipe. */
 export function VideoArt() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.tour.art.video;
   return (
     <Frame>
       <Panel style={styles.link}>
@@ -118,19 +122,15 @@ export function VideoArt() {
         </Text>
         <View style={[styles.miniButton, { backgroundColor: colors.accentStrong }]}>
           <Text variant="footnote" weight="700" tint={colors.onAccent}>
-            Yapıştır
+            {s.common.actions.paste}
           </Text>
         </View>
       </Panel>
       <Connector />
       <Panel>
-        <Text variant="title3">Fırında Sebzeli Köfte</Text>
+        <Text variant="title3">{t.recipe}</Text>
         <View>
-          {[
-            ['Kıyma', '500 g'],
-            ['Patates', '2 adet'],
-            ['Soğan', '1 adet'],
-          ].map(([name, amount]) => (
+          {t.ingredients.map(([name, amount]) => (
             <View key={name} style={[styles.ingredient, { borderTopColor: colors.border }]}>
               <Text variant="subhead" style={styles.flex}>
                 {name}
@@ -141,7 +141,7 @@ export function VideoArt() {
             </View>
           ))}
         </View>
-        <Meta icon="list-outline" text="6 adım · 45 dk" />
+        <Meta icon="list-outline" text={t.meta} />
       </Panel>
     </Frame>
   );
@@ -150,11 +150,12 @@ export function VideoArt() {
 /** Asking the assistant for somebody brings that account's recipes. */
 export function ChefArt() {
   const { colors } = useTheme();
+  const t = useStrings().tour.art.chef;
   return (
     <Frame>
       <View style={[styles.bubble, styles.mine, { backgroundColor: colors.ink }]}>
         <Text variant="subhead" tint={colors.onInk}>
-          Zeynep’in Mutfağı tariflerini getir
+          {t.ask}
         </Text>
       </View>
       <Connector />
@@ -162,20 +163,17 @@ export function ChefArt() {
         <View style={styles.listRow}>
           <View style={[styles.avatar, { backgroundColor: colors.accentSoft }]}>
             <Text variant="subhead" weight="700" color="accentText">
-              ZM
+              {t.initials}
             </Text>
           </View>
           <View style={styles.flexGap}>
             <Text variant="headline" numberOfLines={1}>
-              Zeynep’in Mutfağı
+              {t.name}
             </Text>
-            <Meta icon="book-outline" text="24 tarif" />
+            <Meta icon="book-outline" text={t.count} />
           </View>
         </View>
-        {[
-          { title: 'Fırında Tavuk But', meta: '50 dk · 4 kişilik' },
-          { title: 'Közlenmiş Biberli Makarna', meta: '25 dk · 2 kişilik' },
-        ].map((r) => (
+        {t.recipes.map((r) => (
           <View key={r.title} style={[styles.listRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
             <Thumb size={44} />
             <View style={styles.flexGap}>
@@ -197,37 +195,39 @@ export function ChefArt() {
 /** 3: one big step at a time, with a timer that rings. */
 export function CookArt() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.tour.art.cook;
   return (
     <Frame>
       <Panel>
         <View style={styles.spread}>
           <Text variant="overline" color="accentText">
-            {upperTr('Adım 3 / 6')}
+            {upperTr(t.step)}
           </Text>
           <Text variant="footnote" color="textTertiary">
-            Sos
+            {t.section}
           </Text>
         </View>
         <ProgressBar value={0.5} />
-        <Text variant="title2">Sosu kısık ateşte 12 dakika pişir.</Text>
+        <Text variant="title2">{t.text}</Text>
       </Panel>
       <Panel style={styles.timer}>
         <View style={styles.flex}>
           <Text variant="overline" color="textTertiary">
-            {upperTr('Zamanlayıcı')}
+            {upperTr(s.cook.timer.title)}
           </Text>
           <Text variant="numeral">12:00</Text>
         </View>
         <View style={[styles.startButton, { backgroundColor: colors.accentStrong }]}>
           <Text variant="headline" tint={colors.onAccent}>
-            Başlat
+            {s.cook.timer.start}
           </Text>
         </View>
       </Panel>
       <View style={styles.hint}>
         <Icon name="alarm-outline" size={16} color={colors.textSecondary} />
         <Text variant="footnote" color="textSecondary">
-          Süre dolunca alarm çalar
+          {t.alarm}
         </Text>
       </View>
     </Frame>
@@ -237,6 +237,8 @@ export function CookArt() {
 /** 4: every recipe in one place, and questions answered while you cook. */
 export function BookArt() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.tour.art.book;
   return (
     <Frame>
       <SegmentedControl
@@ -244,15 +246,12 @@ export function BookArt() {
         value="saved"
         onChange={() => {}}
         segments={[
-          { value: 'saved', label: 'Kaydettiklerim' },
-          { value: 'ai', label: 'Hazırladıklarım' },
+          { value: 'saved', label: s.browse.myRecipes.saved },
+          { value: 'ai', label: s.browse.myRecipes.made },
         ]}
       />
       <Panel style={styles.list}>
-        {[
-          { title: 'Tavuk Tikka Masala', meta: '40 dk · 4 kişilik' },
-          { title: 'Limonlu Avokado Tost', meta: '10 dk · 1 kişilik' },
-        ].map((r, i) => (
+        {t.recipes.map((r, i) => (
           <View key={r.title} style={[styles.listRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
             <Thumb size={44} />
             <View style={styles.flexGap}>
@@ -269,11 +268,11 @@ export function BookArt() {
       </Panel>
       <View style={[styles.bubble, styles.mine, { backgroundColor: colors.ink }]}>
         <Text variant="subhead" tint={colors.onInk}>
-          Krema yerine ne kullanabilirim?
+          {t.question}
         </Text>
       </View>
       <View style={[styles.bubble, styles.theirs, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text variant="subhead">Süzme yoğurt kullanabilirsin; ocaktan alınca ekle.</Text>
+        <Text variant="subhead">{t.answer}</Text>
       </View>
     </Frame>
   );

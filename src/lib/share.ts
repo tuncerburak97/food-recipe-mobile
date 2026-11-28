@@ -2,6 +2,7 @@ import { Alert, Share } from 'react-native';
 
 import { openSignIn } from '@/lib/access';
 import { track } from '@/lib/analytics';
+import { strings } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import type { RecipeEntry } from '@/lib/types';
 
@@ -24,10 +25,11 @@ export async function shareRecipe(entry: RecipeEntry): Promise<void> {
     await Share.share({ message: `${entry.recipe.title}\n${link.url}`, url: link.url });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'SIGN_IN_REQUIRED') {
-      Alert.alert('Tarifi linkle paylaş', 'Giriş yaparsan tarifini tek linkle gönderirsin; açan kişi tek dokunuşla kendi defterine ekler.', [
-        { text: 'Vazgeç', style: 'cancel' },
-        ...(entry.source ? [{ text: 'Sadece videoyu gönder', onPress: () => void shareBasic(entry) }] : []),
-        { text: 'Giriş yap', onPress: () => openSignIn('share') },
+      const s = strings();
+      Alert.alert(s.recipe.share.title, s.recipe.share.message, [
+        { text: s.common.actions.cancel, style: 'cancel' },
+        ...(entry.source ? [{ text: s.recipe.share.videoOnly, onPress: () => void shareBasic(entry) }] : []),
+        { text: s.common.actions.signIn, onPress: () => openSignIn('share') },
       ]);
       return;
     }

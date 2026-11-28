@@ -28,6 +28,7 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, strings, stringsFor, useStrings } from '@/i18n';
 import { companionLine } from '@/lib/companion';
 import { formatMinutes, HEAT_LABELS, isEstimated } from '@/lib/format';
 import { useMe, useRecipe } from '@/lib/queries';
@@ -56,10 +57,12 @@ export default function CookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const s = useStrings();
   const query = useRecipe(id);
   const entry = query.data;
   const first = useMe().data?.name?.trim().split(' ')[0];
-  const name = first && first !== 'Misafir' ? first : undefined;
+  // A guest's name is the word "guest" in the language the account was made in: not a name to greet.
+  const name = first && first !== stringsFor('tr').common.words.guest && first !== stringsFor('en').common.words.guest ? first : undefined;
   const progress = useCookProgress(entry?.id);
   const [page, setPage] = useState(0); // 0 = ingredients, 1..n = steps, n + 1 = finished
   const [forward, setForward] = useState(true);
@@ -78,19 +81,21 @@ export default function CookScreen() {
         <ScreenHeader leading="close" tone="muted" />
         {query.isError ? (
           <ErrorState
-            title="Tarif açılamadı"
-            message="Bağlantını kontrol edip tekrar dene."
+            title={s.cook.loadError.title}
+            message={s.cook.loadError.message}
             onRetry={() => query.refetch()}
             retrying={query.isFetching}
           />
         ) : (
-          <LoadingState label="Tarif yükleniyor" />
+          <LoadingState label={s.cook.loading} />
         )}
       </View>
     );
   }
 
   const { recipe } = entry;
+  // The recipe's own words (ingredient names, amounts, step keywords) follow the language it is written in.
+  const written = recipeLang(recipe);
   const total = recipe.steps.length;
   const finished = page > total;
   const step = page > 0 && !finished ? recipe.steps[page - 1] : undefined;
@@ -159,7 +164,8 @@ export default function CookScreen() {
 
   const minutes =
     progress.startedAt && progress.finishedAt ? Math.max(1, Math.round((progress.finishedAt - progress.startedAt) / 60_000)) : null;
-  const mainLabel = page === 0 ? 'Hazırım, başlayalım' : isDone ? (last ? 'Bitir' : 'Sıradaki adım') : last ? 'Tamamladım, bitir' : 'Tamamladım';
+  const main = s.cook.main;
+  const mainLabel = page === 0 ? main.start : isDone ? (last ? main.finish : main.nextStep) : last ? main.doneAndFinish : main.done;
   const hints = step ? stepFacts(recipe, step, timed) : [];
 
   return (
@@ -210,14 +216,14 @@ export default function CookScreen() {
               <>
                 <View style={styles.stepTop}>
                   <View style={styles.stepHead}>
-                    <Text variant="numeral" color="accentText" accessibilityLabel={`Adım ${page}, toplam ${total}`}>
+                    <Text variant="numeral" color="accentText" accessibilityLabel={s.cook.stepOfA11y(page, total)}>
                       {page}
                     </Text>
                     <Text variant="title2" weight="600" color="textTertiary" style={styles.of} importantForAccessibility="no" accessibilityElementsHidden>
                       / {total}
                     </Text>
                     <View style={styles.flex} />
-                    {isDone && <Tag tone="success" icon="checkmark-circle" label="Tamamlandı" style={styles.doneTag} />}
+                    {isDone && <Tag tone="success" icon="checkmark-circle" label={s.cook.doneTag} style={styles.doneTag} />}
                   </View>
 
                   <Text variant="title" weight="500" color={isDone ? 'textSecondary' : 'text'} style={styles.instruction}>
@@ -238,21 +244,21 @@ export default function CookScreen() {
                     <View style={styles.doneRow}>
                       <Icon name="checkmark-circle" size={22} color={colors.success} />
                       <Text variant="headline" style={styles.flex}>
-                        Bu adımı tamamladın.
+                        {s.cook.stepDone}
                       </Text>
                       <Button
-                        title="Geri al"
+                        title={s.common.actions.undo}
                         icon="arrow-undo-outline"
                         variant="outline"
                         size="md"
                         onPress={() => revert(step.order, page)}
-                        accessibilityHint="Tamamlandı işaretini kaldırır"
+                        accessibilityHint={s.cook.undoHint}
                       />
                     </View>
                   </Card>
                 ) : (
                   <Card tone="warm">
-                    <Text variant="body">{companionLine({ step, index: page, total, doneCount: progress.done.length, name })}</Text>
+                    <Text variant="body">{companionLine({ step, index: page, total, doneCount: progress.done.length, name, lang: written })}</Text>
                   </Card>
                 )}
 
@@ -268,24 +274,22 @@ export default function CookScreen() {
                   />
                 )}
 
-                {group && <StepIngredients group={group} />}
+                {group && <StepIngredients group={group} lang={written} />}
               </>
             ) : (
               <>
                 <View style={styles.stepTop}>
                   <Text variant="display" accessibilityRole="header">
-                    Malzemeleri hazırla
+                    {s.cook.prepare.title}
                   </Text>
                   <Text variant="body" color="textSecondary">
-                    {total} adım seni bekliyor.
+                    {s.cook.prepare.stepsWaiting(total)}
                   </Text>
                 </View>
                 <Card tone="warm">
-                  <Text variant="body">
-                    {name ? `Hoş geldin ${name}. ` : ''}Önce her şeyi tezgaha çıkaralım. Hazırladıklarına dokunup işaretleyebilirsin.
-                  </Text>
+                  <Text variant="body">{s.cook.prepare.welcome(name)}</Text>
                 </Card>
-                <IngredientChecklist groups={recipe.ingredient_groups} />
+                <IngredientChecklist groups={recipe.ingredient_groups} lang={written} />
               </>
             )}
           </Animated.View>
@@ -296,7 +300,7 @@ export default function CookScreen() {
 
       <IconButton
         icon="close"
-        label="Pişirme modunu kapat"
+        label={s.cook.close}
         tone="overlay"
         onPress={close}
         style={[styles.close, { top: insets.top + 8 }]}
@@ -323,16 +327,16 @@ export default function CookScreen() {
               style={[styles.undo, { backgroundColor: colors.ink }]}>
               <Icon name="checkmark-circle" size={20} color={colors.onInk} />
               <Text variant="headline" tint={colors.onInk} style={styles.flex} numberOfLines={1}>
-                Adım {undo.page} tamamlandı
+                {s.cook.stepCompleted(undo.page)}
               </Text>
               <Pressable
                 onPress={() => revert(undo.order, undo.page)}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={`Adım ${undo.page} işaretini geri al`}
+                accessibilityLabel={s.cook.undoStepA11y(undo.page)}
                 style={({ pressed }) => [styles.undoAction, { borderColor: `${colors.onInk}59`, opacity: pressed ? 0.7 : 1 }]}>
                 <Text variant="subhead" weight="700" tint={colors.onInk}>
-                  Geri al
+                  {s.common.actions.undo}
                 </Text>
               </Pressable>
             </Animated.View>
@@ -345,7 +349,7 @@ export default function CookScreen() {
           <View style={styles.row}>
             <IconButton
               icon="chevron-back"
-              label="Önceki adım"
+              label={s.cook.previousStep}
               tone="muted"
               size={CONTROL}
               disabled={page === 0}
@@ -360,7 +364,7 @@ export default function CookScreen() {
             />
             <IconButton
               icon="play-skip-forward-outline"
-              label="İşaretlemeden sonraki adıma geç"
+              label={s.cook.skipStep}
               tone="muted"
               size={CONTROL}
               disabled={page === 0}
@@ -383,7 +387,7 @@ function stepFacts(recipe: Recipe, step: Step, timed: boolean): { icon: IconName
   const out: { icon: IconName; label: string }[] = [];
   if (!timed && step.duration_minutes != null && step.duration_minutes > 0) {
     const t = formatMinutes(step.duration_minutes);
-    out.push({ icon: 'time-outline', label: isEstimated(recipe, 'step_durations') ? `yaklaşık ${t}` : t });
+    out.push({ icon: 'time-outline', label: isEstimated(recipe, 'step_durations') ? strings().common.words.approx(t) : t });
   }
   if (step.temperature_c != null) out.push({ icon: 'thermometer-outline', label: `${step.temperature_c}°C` });
   if (step.heat) out.push({ icon: 'flame-outline', label: HEAT_LABELS[step.heat] });

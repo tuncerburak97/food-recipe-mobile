@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
+import { getLang, locale, type Lang } from '@/i18n';
+
 // Speech, recognition and recording may each be missing: Expo Go has no speech recognition, and
 // builds made before a package was added lack its native module. Importing a missing native module
 // crashes, so each package is loaded only after checking that it is there.
@@ -64,27 +66,46 @@ export function canSpeak(): boolean {
   return speech() != null;
 }
 
-let voice: string | undefined;
+/**
+ * The locale tag of a language for the speech engines: "tr-TR" for Turkish; for English the phone's
+ * own English when the app runs in it ("en-GB"), else "en-US".
+ */
+export function speechLocale(lang: Lang = getLang()): string {
+  if (lang === 'tr') return 'tr-TR';
+  const own = locale();
+  return own.toLowerCase().startsWith('en') ? own : 'en-US';
+}
+
+const voices: Partial<Record<Lang, string>> = {};
 let voiceLookup: Promise<void> | null = null;
 
-/** Picks the best installed Turkish voice once (iOS "Enhanced" voices sound far more natural). */
+/**
+ * Picks the best installed voice for each language once (iOS "Enhanced" voices sound far more
+ * natural). For English a voice of the phone's own region wins over another English.
+ */
 export function prepareVoice(): Promise<void> {
   const S = speech();
   if (!S || Platform.OS !== 'ios') return Promise.resolve();
   voiceLookup ??= S.getAvailableVoicesAsync()
-    .then((voices) => {
-      const turkish = voices.filter((v) => v.language.toLowerCase().startsWith('tr'));
-      voice = (turkish.find((v) => v.quality === S.VoiceQuality.Enhanced) ?? turkish[0])?.identifier;
+    .then((all) => {
+      for (const lang of ['tr', 'en'] as const) {
+        const tag = speechLocale(lang).toLowerCase();
+        const spoken = all.filter((v) => v.language.toLowerCase().startsWith(lang));
+        const local = spoken.filter((v) => v.language.toLowerCase().replace('_', '-') === tag);
+        const pool = local.length ? local : spoken;
+        voices[lang] = (pool.find((v) => v.quality === S.VoiceQuality.Enhanced) ?? pool[0])?.identifier;
+      }
     })
     .catch(() => undefined);
   return voiceLookup;
 }
 
 /**
- * Says `text` in Turkish and calls `onEnd` once when it is done, stopped or failed. A watchdog ends
- * it too, in case the engine never reports back. Returns false when there is no speech engine.
+ * Says `text` with a voice of `lang` (the language the text is in; the app's language unless given)
+ * and calls `onEnd` once when it is done, stopped or failed. A watchdog ends it too, in case the
+ * engine never reports back. Returns false when there is no speech engine.
  */
-export function speak(text: string, onEnd: () => void): boolean {
+export function speak(text: string, onEnd: () => void, lang: Lang = getLang()): boolean {
   const S = speech();
   if (!S || !text.trim()) return false;
   let ended = false;
@@ -98,8 +119,8 @@ export function speak(text: string, onEnd: () => void): boolean {
   try {
     S.speak(text.slice(0, Math.min(3900, S.maxSpeechInputLength || 3900)), {
       // Android wants a bare language code; "tr-TR" there falls back to the phone's language.
-      language: Platform.OS === 'android' ? 'tr' : 'tr-TR',
-      voice,
+      language: Platform.OS === 'android' ? lang : speechLocale(lang),
+      voice: voices[lang],
       rate: Platform.OS === 'ios' ? 1 : 0.95,
       // iOS: its own audio session, so it stays loud after the recognizer used the microphone.
       useApplicationAudioSession: false,

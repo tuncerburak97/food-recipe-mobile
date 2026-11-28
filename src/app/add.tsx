@@ -21,6 +21,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { api, describeError } from '@/lib/api';
 import { extractVideoLink } from '@/lib/instagram';
 import { takePendingShare } from '@/store/pending-share';
@@ -30,7 +31,6 @@ import type { RecipeOutput, Reel } from '@/lib/types';
 type Phase = 'link' | 'reel' | 'recipe';
 type Status = 'loading' | 'ready' | 'error';
 const PHASES: Phase[] = ['link', 'reel', 'recipe'];
-const STEP_LABELS = ['Link', 'Video', 'Tarif'];
 
 /**
  * Add a recipe from an Instagram or YouTube video in three steps:
@@ -49,6 +49,8 @@ const SHARE_GUIDE_DELAY = 1800;
 
 function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { initialUrl?: string; pasteOnOpen?: boolean; fromShare?: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const a = s.add;
   const saveRecipe = useSaveRecipe();
   // Came in through Instagram's share menu ("Diğer" → this app): show once how to keep the app first there.
   const guide = useShareGuideOnce('shared');
@@ -163,7 +165,7 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
   const stepIndex = PHASES.indexOf(phase);
   const stepDone = (phase === 'reel' && reelStatus === 'ready') || (phase === 'recipe' && recipeStatus === 'ready');
   const err = describeError(error);
-  const fieldError = checked && input.trim().length > 0 && !link ? 'Bu bir Instagram ya da YouTube video linki değil. Örnek: instagram.com/reel/…' : null;
+  const fieldError = checked && input.trim().length > 0 && !link ? a.link.invalid : null;
 
   let body: React.ReactNode;
   let footer: React.ReactNode = null;
@@ -173,20 +175,20 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
       <View style={styles.linkStep}>
         <View style={styles.intro}>
           <Text variant="title2" accessibilityRole="header">
-            Videonun linkini ekle
+            {a.link.title}
           </Text>
           <Text variant="callout" color="textSecondary">
-            Instagram’da ya da YouTube’da beğendiğin yemek videosunun linkini kopyala, sonra aşağıdaki butona dokun.
+            {a.link.intro}
           </Text>
         </View>
 
         <View style={styles.paste}>
-          <Button title="Linki yapıştır" icon="clipboard-outline" onPress={paste} />
+          <Button title={a.link.paste} icon="clipboard-outline" onPress={paste} />
           {pasteHint ? (
             <View style={styles.pasteHint} accessibilityLiveRegion="polite">
               <Icon name="alert-circle-outline" size={16} color={colors.danger} style={styles.hintIcon} />
               <Text variant="subhead" color="danger" style={styles.flex}>
-                Kopyaladığın şey bir Instagram ya da YouTube linki değil. Önce videonun linkini kopyala.
+                {a.link.pasteFailed}
               </Text>
             </View>
           ) : null}
@@ -195,14 +197,14 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
         <View style={styles.orRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={[styles.line, { backgroundColor: colors.border }]} />
           <Text variant="subhead" color="textTertiary">
-            ya da
+            {a.link.or}
           </Text>
           <View style={[styles.line, { backgroundColor: colors.border }]} />
         </View>
 
         <View style={styles.typed}>
           <TextField
-            label="Linki kendin yaz"
+            label={a.link.typeLabel}
             value={input}
             onChangeText={(v) => {
               setInput(v);
@@ -218,7 +220,7 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
             onSubmitEditing={() => (link ? loadReel(link) : setChecked(true))}
             error={fieldError}
           />
-          {input.length > 0 && link ? <Button title="Bu linkle devam et" variant="dark" trailingIcon="arrow-forward" onPress={() => loadReel(link)} /> : null}
+          {input.length > 0 && link ? <Button title={a.link.continue} variant="dark" trailingIcon="arrow-forward" onPress={() => loadReel(link)} /> : null}
         </View>
 
         <LinkGuide />
@@ -230,8 +232,8 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
       body = <EmptyState icon="cloud-offline-outline" tone="danger" title={err.title} message={err.message} />;
       footer = (
         <>
-          <Button title="Tekrar dene" icon="refresh" onPress={() => (link || initialLink) && loadReel((link || initialLink)!)} />
-          <Button title="Başka link dene" variant="ghost" size="md" onPress={restart} />
+          <Button title={s.common.actions.retry} icon="refresh" onPress={() => (link || initialLink) && loadReel((link || initialLink)!)} />
+          <Button title={a.link.tryAnother} variant="ghost" size="md" onPress={restart} />
         </>
       );
     } else if (reel) {
@@ -239,10 +241,10 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
       footer = (
         <>
           <Text variant="footnote" color="textSecondary" align="center" numberOfLines={2}>
-            Tarif, videoda anlatılanlardan ve açıklamasından hazırlanır.
+            {a.reel.note}
           </Text>
-          <Button title="Tarifi hazırla" trailingIcon="arrow-forward" onPress={() => loadRecipe()} />
-          <Button title="Başka link dene" variant="ghost" size="md" onPress={restart} />
+          <Button title={a.reel.prepare} trailingIcon="arrow-forward" onPress={() => loadRecipe()} />
+          <Button title={a.link.tryAnother} variant="ghost" size="md" onPress={restart} />
         </>
       );
     }
@@ -252,8 +254,8 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
       body = <EmptyState icon="alert-circle-outline" tone="danger" title={err.title} message={err.message} />;
       footer = (
         <>
-          <Button title="Tekrar dene" icon="refresh" onPress={() => loadRecipe()} />
-          <Button title="Videoya dön" variant="ghost" size="md" onPress={() => setPhase('reel')} />
+          <Button title={s.common.actions.retry} icon="refresh" onPress={() => loadRecipe()} />
+          <Button title={a.result.backToVideo} variant="ghost" size="md" onPress={() => setPhase('reel')} />
         </>
       );
     } else if (output && !output.recipe.is_recipe) {
@@ -261,17 +263,17 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
         <EmptyState
           icon="restaurant-outline"
           tone="warning"
-          title="Bu videoda tarif yok"
-          message="Videonun açıklamasında malzeme ya da yapılış bulunamadı. Tarifi açıklamaya yazılmış bir video dene."
+          title={a.result.noRecipeTitle}
+          message={a.result.noRecipeMessage}
         />
       );
-      footer = <Button title="Başka link dene" onPress={restart} />;
+      footer = <Button title={a.link.tryAnother} onPress={restart} />;
     } else if (output) {
       body = <RecipePreview recipe={output.recipe} imageUrl={reel?.video?.thumbnail_url} />;
       footer = (
         <>
-          <Button title="Tariflerime kaydet" icon="bookmark-outline" loading={saveRecipe.isPending} onPress={save} />
-          <Button title="Tekrar hazırla" variant="ghost" size="md" disabled={saveRecipe.isPending} onPress={() => loadRecipe(true)} />
+          <Button title={a.result.save} icon="bookmark-outline" loading={saveRecipe.isPending} onPress={save} />
+          <Button title={a.result.prepareAgain} variant="ghost" size="md" disabled={saveRecipe.isPending} onPress={() => loadRecipe(true)} />
         </>
       );
     }
@@ -280,9 +282,9 @@ function AddRecipeFlow({ initialUrl: sharedUrl, pasteOnOpen, fromShare }: { init
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.surface }]}>
       <ShareGuide visible={guide.visible} onClose={guide.close} context="shared" />
-      <ScreenHeader leading="close" title="Videodan tarif" tone="muted" safeTop={Platform.OS !== 'ios'} />
+      <ScreenHeader leading="close" title={a.title} tone="muted" safeTop={Platform.OS !== 'ios'} />
       <View style={[styles.steps, { borderBottomColor: colors.border }]}>
-        <StepIndicator steps={STEP_LABELS} current={stepIndex} currentDone={stepDone} />
+        <StepIndicator steps={a.steps} current={stepIndex} currentDone={stepDone} />
       </View>
 
       <ScrollView

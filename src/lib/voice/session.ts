@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { AppState, Platform } from 'react-native';
 
 import type { IconName } from '@/components/ui/icon';
+import { getLang, strings } from '@/i18n';
 import { prepareAlarms } from '@/lib/alarm';
 import { api, ApiError } from '@/lib/api';
 import { transcribeAudio } from '@/lib/transcribe';
@@ -19,12 +20,12 @@ import {
   type CookTimer,
 } from '@/store/timers';
 
-import { COMMAND_HINTS, parseCommand, type VoiceCommand } from './commands';
-import { amountAnswer, ingredientsLine } from './ingredients';
-import { INTRO_LINE, pageLine } from './lines';
-import { audio, canSpeak, prepareVoice, recognizer, speak, stopSpeaking } from './native';
+import { commandHints, parseCommand, type VoiceCommand } from './commands';
+import { amountSpeech, ingredientsSpeech } from './ingredients';
+import { pageSpeech } from './lines';
+import { audio, canSpeak, prepareVoice, recognizer, speak, speechLocale, stopSpeaking } from './native';
 import { voiceIntroStorage, voiceOnStorage } from './prefs';
-import { brief, firstSentence, plain, spokenClock, spokenDuration, toSpeech, words } from './text';
+import { brief, firstSentence, joinUtterances, plain, spokenClock, spokenDuration, toSpeech, words, type Utterance } from './text';
 
 /** native: the OS recognizer listens all the time. record: tap to talk, sent to the backend. none: read aloud only. */
 export type VoiceInput = 'native' | 'record' | 'none';
@@ -124,6 +125,11 @@ function shorten(text: string, max = 60): string {
  * Hands-free cook mode. Reads each new page aloud, then listens (paused while speaking so it does
  * not hear itself) and runs what it hears. One instance per cook screen; React talks to it through
  * `useVoiceSession`.
+ *
+ * Two languages are in play. The user is understood in the app's language (the recognizer's
+ * language, the command grammar, the words sent along as hints), and the voice's own lines are in
+ * it. A recipe's own words (the step, ingredient names and amounts) are read as written, with a
+ * voice of the language the recipe is in; every utterance carries its language.
  */
 export class VoiceSession {
   private state: VoiceState = {
@@ -177,7 +183,7 @@ export class VoiceSession {
 
   private history: ChatTurn[] = [];
   /** A line asked for while another screen or app was in front; said when cook mode is back. */
-  private pending: string | null = null;
+  private pending: Utterance[] | null = null;
   private expectMinutesUntil = 0;
   private taughtTimer = false;
 
@@ -254,9 +260,10 @@ export class VoiceSession {
     if (id === this.ringingId) return;
     this.ringingId = id;
     if (!ringing || !this.state.on || !this.awake()) return;
-    this.confirm('Süre doldu', 'alarm-outline', 4000);
+    const s = strings();
+    this.confirm(s.cook.timer.timesUp, 'alarm-outline', 4000);
     const label = ringing.label.replace(/[\s.…]+$/, '');
-    this.say(`Süre doldu. ${label}.${this.state.input === 'native' ? ' Kapatmak için “tamam” de.' : ''}`);
+    this.say(s.voice.say.timesUp(label, this.state.input === 'native'));
   }
 
   setFocused(focused: boolean) {
@@ -388,12 +395,8 @@ export class VoiceSession {
     const gen = this.gen;
     prepareVoice().finally(() => {
       if (gen !== this.gen || !this.state.on) return;
-      const intro =
-        this.state.input === 'native'
-          ? INTRO_LINE
-          : this.state.input === 'record'
-            ? 'Sesli komutlar açık. Konuşmadan önce “Dokun, konuş” düğmesine dokun.'
-            : 'Bu cihazda sesli komut yok, ama adımları sesli okuyacağım.';
+      const lines = strings().voice.say;
+      const intro = this.state.input === 'native' ? lines.introListening : this.state.input === 'record' ? lines.introTapToTalk : lines.introReadOnly;
       this.readPage(justEnabled ? intro : undefined);
     });
   }
@@ -448,19 +451,35 @@ export class VoiceSession {
 
   // ---- speaking ----
 
-  private say(text: string) {
+  /**
+   * Says a line of the app's own (a string, in the app's language) or a list of utterances, each
+   * with the voice of its language, one after the other.
+   */
+  private say(what: string | Utterance[]) {
     if (!this.state.on) return;
     this.stopRecognition();
     this.cancelRecording();
     clearTimeout(this.pageTimer);
+    const said = typeof what === 'string' ? [{ text: what, lang: getLang() }] : what;
     if (!this.awake()) {
       // E.g. Android's permission dialog briefly sends the app to the background.
-      this.pending = text;
+      this.pending = said;
       this.set({ phase: 'waiting' });
       return;
     }
     const token = ++this.speechToken;
-    const started = speak(toSpeech(text), () => token === this.speechToken && this.resume());
+    const parts = joinUtterances(said.map((u) => ({ lang: u.lang, text: toSpeech(u.text, u.lang) })));
+    const sayFrom = (i: number): boolean =>
+      speak(
+        parts[i].text,
+        () => {
+          if (token !== this.speechToken) return;
+          if (i + 1 < parts.length && sayFrom(i + 1)) return;
+          this.resume();
+        },
+        parts[i].lang,
+      );
+    const started = parts.length > 0 && sayFrom(0);
     if (started) {
       this.set({ phase: 'speaking' });
       this.level(0);
@@ -488,15 +507,16 @@ export class VoiceSession {
     const step = ctx.page >= 1 ? ctx.recipe.steps[ctx.page - 1] : undefined;
     const teach = !!step?.duration_minutes && !this.taughtTimer && this.state.input === 'native';
     if (teach) this.taughtTimer = true;
-    const line = pageLine(ctx.recipe, ctx.page, { teachTimer: teach, listening: this.state.input !== 'none' });
-    this.say(prefix ? `${prefix} ${line}` : line);
+    const page = pageSpeech(ctx.recipe, ctx.page, { teachTimer: teach, listening: this.state.input !== 'none' });
+    this.say(prefix ? [{ text: prefix, lang: getLang() }, ...page] : page);
   }
 
   // ---- listening (OS recognizer) ----
 
+  /** Words to expect: the commands of the language the user speaks, and this recipe's ingredients. */
   private hints(): string[] {
     const names = this.ctx?.recipe.ingredient_groups.flatMap((g) => g.ingredients.map((i) => i.name.trim())) ?? [];
-    return [...COMMAND_HINTS, ...new Set(names)].slice(0, 60);
+    return [...commandHints(), ...new Set(names)].slice(0, 60);
   }
 
   private listen() {
@@ -513,7 +533,8 @@ export class VoiceSession {
     this.rec = 'running';
     try {
       R.start({
-        lang: 'tr-TR',
+        // The user is understood in the app's language.
+        lang: speechLocale(),
         interimResults: true,
         continuous: true,
         maxAlternatives: 3,
@@ -565,7 +586,7 @@ export class VoiceSession {
     if (!this.state.on || this.state.phase !== 'listening' || !this.awake()) return;
     if (this.failures >= MAX_FAILURES) {
       this.set({ phase: 'waiting' });
-      this.notify({ title: 'Dinleme durdu', detail: 'Yeniden başlatmak için “Dinle”ye dokun.', icon: 'mic-off-outline' }, 6000);
+      this.notify({ ...strings().voice.card.listeningStopped, icon: 'mic-off-outline' }, 6000);
       return;
     }
     const delay = this.failures === 0 ? 250 : Math.min(8000, 500 * 2 ** this.failures);
@@ -607,17 +628,13 @@ export class VoiceSession {
     }
   }
 
-  /** The recognizer cannot do Turkish here: tap to talk if recording works, else read aloud only. */
+  /** The recognizer cannot do the app's language here: tap to talk if recording works, else read aloud only. */
   private fallBack() {
     this.stopRecognition();
     const next: VoiceInput = audio() && !serverSttMissing ? 'record' : 'none';
     this.set({ input: next });
-    this.notify(
-      next === 'record'
-        ? { title: 'Sürekli dinleme bu cihazda yok', detail: 'Konuşmadan önce “Dokun, konuş” düğmesine dokun.', icon: 'mic-outline' }
-        : { title: 'Sesli komut bu cihazda yok', detail: 'Adımları sesli okumaya devam ediyorum.', icon: 'mic-off-outline' },
-      7000,
-    );
+    const card = strings().voice.card;
+    this.notify(next === 'record' ? { ...card.tapToTalkOnly, icon: 'mic-outline' } : { ...card.readOnly, icon: 'mic-off-outline' }, 7000);
     this.resume();
   }
 
@@ -643,7 +660,7 @@ export class VoiceSession {
   private async startRecording() {
     const rec = this.recorder;
     if (!rec) {
-      this.confirm('Bir saniye, tekrar dokun', 'mic-outline');
+      this.confirm(strings().voice.chip.tapAgain, 'mic-outline');
       return;
     }
     this.speechToken += 1;
@@ -657,7 +674,7 @@ export class VoiceSession {
     } catch {
       if (token !== this.recordToken) return;
       this.set({ phase: 'waiting' });
-      this.confirm('Mikrofon açılamadı', 'mic-off-outline');
+      this.confirm(strings().voice.chip.micFailed, 'mic-off-outline');
       return;
     }
     if (token !== this.recordToken) {
@@ -722,16 +739,17 @@ export class VoiceSession {
     // No speech in it (or too short to tell): nothing worth sending.
     const silent = this.recordVoiced === false || (this.recordVoiced === null && Date.now() - this.recordStartedAt < 700);
     if (nothingHeard || silent || !uri) {
-      this.confirm('Bir şey duyamadım', 'mic-outline');
+      this.confirm(strings().voice.chip.heardNothing, 'mic-outline');
       this.resume();
       return;
     }
     try {
-      const result = await transcribeAudio(uri, { language: 'tr', prompt: this.hints().join(', '), mimeType: rec.mimeType, timeoutMs: 30_000 });
+      // The recording is in the language the user speaks: the app's.
+      const result = await transcribeAudio(uri, { language: getLang(), prompt: this.hints().join(', '), mimeType: rec.mimeType, timeoutMs: 30_000 });
       if (token !== this.recordToken || !this.state.on) return;
       const text = result.text.trim();
       if (!text) {
-        this.confirm('Bir şey duyamadım', 'mic-outline');
+        this.confirm(strings().voice.chip.heardNothing, 'mic-outline');
         this.resume();
         return;
       }
@@ -739,18 +757,16 @@ export class VoiceSession {
     } catch (err) {
       if (token !== this.recordToken || !this.state.on) return;
       const code = err instanceof ApiError ? err.code : '';
+      const v = strings().voice;
       if (code === 'STT_NOT_CONFIGURED') {
         // No speech to text on the server yet: keep reading steps aloud, stop offering the mic.
         serverSttMissing = true;
         this.set({ input: 'none' });
-        this.notify(
-          { title: 'Ses tanıma henüz hazır değil', detail: 'Şimdilik ekrandaki düğmeleri kullan; adımları sesli okumaya devam ediyorum.', icon: 'mic-off-outline' },
-          8000,
-        );
-        this.say('Ses tanıma henüz hazır değil. Adımları sesli okumaya devam edeceğim.');
+        this.notify({ ...v.card.sttMissing, icon: 'mic-off-outline' }, 8000);
+        this.say(v.say.sttMissing);
         return;
       }
-      const line = code === 'NETWORK_ERROR' || code === 'TIMEOUT' ? 'Bağlantı yok gibi. Bir daha dener misin?' : 'Söylediğini anlayamadım. Bir daha dener misin?';
+      const line = code === 'NETWORK_ERROR' || code === 'TIMEOUT' ? v.say.noConnection : v.say.notUnderstood;
       this.notify({ title: line, icon: 'cloud-offline-outline' });
       this.say(line);
     }
@@ -773,11 +789,14 @@ export class VoiceSession {
     const total = recipe.steps.length;
     const step = page >= 1 && page <= total ? recipe.steps[page - 1] : undefined;
     const ringing = this.timers.find((t) => t.status === 'done' && !t.acknowledged);
+    // Everything said or shown here is the voice's own: in the app's language.
+    const texts = strings();
+    const { chip, say, card } = texts.voice;
 
     if (cmd.kind === 'unknown') {
       // Short phrases were probably meant for us; longer chatter is ignored quietly.
       const n = words(heard).length;
-      if (n > 0 && n <= 4) this.confirm('Anlayamadım', 'help-circle-outline');
+      if (n > 0 && n <= 4) this.confirm(chip.notUnderstood, 'help-circle-outline');
       return this.resume();
     }
     Haptics.selectionAsync();
@@ -788,29 +807,29 @@ export class VoiceSession {
       case 'stop':
         if (ringing) {
           acknowledgeTimer(ringing.id);
-          this.confirm('Alarm kapandı', 'alarm-outline');
+          this.confirm(chip.alarmOff, 'alarm-outline');
         } else {
-          this.confirm('Tamam, sustum', 'volume-mute-outline');
+          this.confirm(chip.hushed, 'volume-mute-outline');
         }
         return this.resume();
 
       case 'off':
         this.turnOff();
-        speak(toSpeech('Sesli komutları kapattım.'), () => undefined);
+        speak(toSpeech(say.voiceOff), () => undefined);
         return;
 
       case 'next':
       case 'skip':
         if (ringing && cmd.kind === 'next') {
           acknowledgeTimer(ringing.id);
-          this.confirm('Alarm kapandı', 'alarm-outline');
-          return this.say('Alarmı kapattım.');
+          this.confirm(chip.alarmOff, 'alarm-outline');
+          return this.say(say.alarmOff);
         }
         if (page > total) {
-          this.confirm('Tarif tamam', 'checkmark-circle-outline');
-          return this.say('Tarif bitti. Afiyet olsun.');
+          this.confirm(chip.recipeDone, 'checkmark-circle-outline');
+          return this.say(say.recipeDone);
         }
-        this.confirm(page === 0 ? 'Başlıyoruz' : cmd.kind === 'skip' ? 'Sonraki adım' : 'Adım tamamlandı', 'arrow-forward-outline');
+        this.confirm(page === 0 ? chip.starting : cmd.kind === 'skip' ? chip.nextStep : chip.stepDone, 'arrow-forward-outline');
         this.awaitPage();
         if (cmd.kind === 'skip' && page > 0) ctx.onGo(page + 1);
         else ctx.onComplete();
@@ -818,10 +837,10 @@ export class VoiceSession {
 
       case 'previous':
         if (page <= 0) {
-          this.confirm('Zaten en baştayız', 'arrow-back-outline');
-          return this.say('Zaten en baştayız.');
+          this.confirm(chip.atStart, 'arrow-back-outline');
+          return this.say(say.atStart);
         }
-        this.confirm(page === 1 ? 'Malzemeler' : 'Önceki adım', 'arrow-back-outline');
+        this.confirm(page === 1 ? chip.ingredients : chip.previousStep, 'arrow-back-outline');
         this.awaitPage();
         ctx.onGo(page - 1);
         return;
@@ -829,10 +848,10 @@ export class VoiceSession {
       case 'goto': {
         const to = cmd.to === 'ingredients' ? 0 : cmd.to === 'last' ? total : cmd.to;
         if (to > total) {
-          this.confirm(`Bu tarifte ${total} adım var`, 'list-outline');
-          return this.say(`Bu tarifte ${total} adım var.`);
+          this.confirm(chip.stepCount(total), 'list-outline');
+          return this.say(say.stepCount(total));
         }
-        this.confirm(to === 0 ? 'Malzemeler' : `Adım ${to}`, to < page ? 'arrow-back-outline' : 'arrow-forward-outline');
+        this.confirm(to === 0 ? chip.ingredients : texts.cook.step(to), to < page ? 'arrow-back-outline' : 'arrow-forward-outline');
         if (to === page) return this.readPage();
         this.awaitPage();
         ctx.onGo(to);
@@ -840,7 +859,7 @@ export class VoiceSession {
       }
 
       case 'repeat':
-        this.confirm('Tekrar okuyorum', 'refresh-outline');
+        this.confirm(chip.rereading, 'refresh-outline');
         return this.readPage();
 
       case 'timer':
@@ -850,35 +869,35 @@ export class VoiceSession {
         const t = ringing ?? this.liveTimer();
         if (!t) return this.runTimer(cmd.minutes);
         extendTimer(t.id, cmd.minutes);
-        this.confirm(`${spokenDuration(cmd.minutes)} eklendi`, 'timer-outline');
-        return this.say(`Tamam, ${spokenDuration(cmd.minutes)} ekledim.`);
+        this.confirm(chip.added(spokenDuration(cmd.minutes)), 'timer-outline');
+        return this.say(say.added(spokenDuration(cmd.minutes)));
       }
 
       case 'timerPause': {
         const t = this.liveTimer('running');
         if (!t) {
-          this.confirm('Çalışan zamanlayıcı yok', 'timer-outline');
-          return this.say('Çalışan zamanlayıcı yok.');
+          this.confirm(chip.noRunningTimer, 'timer-outline');
+          return this.say(say.noRunningTimer);
         }
         pauseTimer(t.id);
-        this.confirm('Zamanlayıcı duraklatıldı', 'pause-outline');
-        return this.say('Zamanlayıcıyı duraklattım. Devam için “zamanlayıcı devam” de.');
+        this.confirm(chip.timerPaused, 'pause-outline');
+        return this.say(say.timerPaused);
       }
 
       case 'timerCancel': {
         if (ringing) {
           acknowledgeTimer(ringing.id);
-          this.confirm('Alarm kapandı', 'alarm-outline');
-          return this.say('Alarmı kapattım.');
+          this.confirm(chip.alarmOff, 'alarm-outline');
+          return this.say(say.alarmOff);
         }
         const t = this.liveTimer();
         if (!t) {
-          this.confirm('Kurulu zamanlayıcı yok', 'timer-outline');
-          return this.say('Kurulu zamanlayıcı yok.');
+          this.confirm(chip.noTimer, 'timer-outline');
+          return this.say(say.noTimer);
         }
         removeTimer(t.id);
-        this.confirm('Zamanlayıcı kapandı', 'timer-outline');
-        return this.say('Zamanlayıcıyı kapattım.');
+        this.confirm(chip.timerOff, 'timer-outline');
+        return this.say(say.timerOff);
       }
 
       case 'timerLeft': {
@@ -888,26 +907,26 @@ export class VoiceSession {
           .sort((a, b) => Number(b.stepOrder === step?.order) - Number(a.stepOrder === step?.order));
         if (!live.length) {
           const minutes = step?.duration_minutes;
-          this.confirm('Zamanlayıcı kurulu değil', 'timer-outline');
-          return this.say(minutes ? `Zamanlayıcı kurulu değil. Bu adım ${spokenDuration(minutes)} sürüyor.` : 'Kurulu zamanlayıcı yok.');
+          this.confirm(chip.timerNotSet, 'timer-outline');
+          return this.say(minutes ? say.timerNotSet(spokenDuration(minutes)) : say.noTimer);
         }
         const named = live.length > 1 || live[0].stepOrder !== step?.order;
-        const spoken = live.map((t) => `${named ? `Adım ${t.stepOrder}: ` : ''}${spokenClock(remaining(t, now))} kaldı${t.status === 'paused' ? ', duraklatıldı' : ''}.`);
-        const shown = live.map((t) => `Adım ${t.stepOrder} · ${formatClock(remaining(t, now))}${t.status === 'paused' ? ' · duraklatıldı' : ''}`);
-        if (live.length > 1) this.notify({ heard, title: 'Kalan süreler', detail: shown.join('\n'), icon: 'timer-outline' }, 7000);
-        else this.confirm(`${formatClock(remaining(live[0], now))} kaldı`, 'timer-outline');
+        const spoken = live.map((t) => say.left(spokenClock(remaining(t, now)), t.status === 'paused', named ? t.stepOrder : undefined));
+        const shown = live.map((t) => card.timeLeftRow(t.stepOrder, formatClock(remaining(t, now)), t.status === 'paused'));
+        if (live.length > 1) this.notify({ heard, title: card.timesLeft, detail: shown.join('\n'), icon: 'timer-outline' }, 7000);
+        else this.confirm(chip.left(formatClock(remaining(live[0], now))), 'timer-outline');
         return this.say(spoken.join(' '));
       }
 
       case 'ingredients':
-        this.confirm('Malzemeleri okuyorum', 'list-outline');
-        return this.say(ingredientsLine(recipe));
+        this.confirm(chip.readingIngredients, 'list-outline');
+        return this.say(ingredientsSpeech(recipe));
 
       case 'amount': {
-        const answer = amountAnswer(recipe, cmd.text, step?.group_id);
+        const answer = amountSpeech(recipe, cmd.text, step?.group_id);
         if (!answer) return this.ask(cmd.text);
         this.notify({ heard, title: answer.lines[0], detail: answer.lines.slice(1).join('\n') || undefined, icon: 'list-outline' }, 7000);
-        return this.say(answer.spoken);
+        return this.say(answer.speech);
       }
 
       case 'question':
@@ -919,28 +938,30 @@ export class VoiceSession {
     const ctx = this.ctx;
     if (!ctx) return;
     const step = ctx.page >= 1 && ctx.page <= ctx.recipe.steps.length ? ctx.recipe.steps[ctx.page - 1] : undefined;
+    const texts = strings();
+    const { chip, say } = texts.voice;
     if (!step) {
-      this.confirm('Önce bir adıma geç', 'timer-outline');
-      return this.say(ctx.page === 0 ? 'Zamanlayıcıyı adımlarda kurabilirim. Önce “başla” de.' : 'Zamanlayıcıyı bir adımdayken kurabilirim.');
+      this.confirm(chip.goToStepFirst, 'timer-outline');
+      return this.say(ctx.page === 0 ? say.timerNeedsStepStart : say.timerNeedsStep);
     }
     const existing = this.timers.find((t) => t.id === timerId(ctx.entryId, step.order));
     if (minutes == null && existing?.status === 'paused') {
       resumeTimer(existing.id);
-      this.confirm('Zamanlayıcı devam ediyor', 'timer-outline');
-      return this.say('Zamanlayıcı devam ediyor.');
+      this.confirm(chip.timerResumed, 'timer-outline');
+      return this.say(say.timerResumed);
     }
     const planned = minutes ?? (step.duration_minutes && step.duration_minutes > 0 ? step.duration_minutes : null);
     if (planned == null) {
       this.expectMinutesUntil = Date.now() + 20_000;
-      this.confirm('Kaç dakika?', 'timer-outline', 6000);
-      return this.say('Kaç dakika kurayım?');
+      this.confirm(chip.howManyMinutes, 'timer-outline', 6000);
+      return this.say(say.howManyMinutes);
     }
     // Same limits as the step timer's − / + (1 to 240 minutes), but seconds are fine by voice.
     const m = Math.min(240, Math.max(5 / 60, planned));
     prepareAlarms(); // asks for notification permission the first time, like the step timer
-    startTimer({ entryId: ctx.entryId, recipeTitle: ctx.recipe.title, stepOrder: step.order, minutes: m, label: `Adım ${step.order}: ${shorten(step.text)}` });
-    this.confirm(`Zamanlayıcı · ${formatClock(m * 60_000)}`, 'timer-outline', 3500);
-    this.say(`Tamam, ${spokenDuration(m)}. Süre dolunca haber veririm.`);
+    startTimer({ entryId: ctx.entryId, recipeTitle: ctx.recipe.title, stepOrder: step.order, minutes: m, label: texts.cook.timer.label(step.order, shorten(step.text)) });
+    this.confirm(chip.timer(formatClock(m * 60_000)), 'timer-outline', 3500);
+    this.say(say.timerSet(spokenDuration(m)));
   }
 
   /** This recipe's timer for the current step, else any of its timers. */
@@ -967,10 +988,12 @@ export class VoiceSession {
     const token = ++this.askToken;
     const { recipe, page } = ctx;
     const step = page >= 1 && page <= recipe.steps.length ? recipe.steps[page - 1] : undefined;
-    const where = step ? `Şu an ${page}. adımdayım: “${step.text.trim()}”.` : page === 0 ? 'Malzemeleri hazırlıyorum.' : 'Tarifi bitirdim.';
-    const turn: ChatTurn = { role: 'user', content: `${question}\n\n(${where} Ellerim dolu, cevabını sesli okuyacağım: kısa ve net cevap ver.)` };
+    // The assistant is told where the cook is in the app's language, the one it answers in.
+    const v = strings().voice;
+    const where = step ? v.ask.atStep(page, step.text.trim()) : page === 0 ? v.ask.preparing : v.ask.finished;
+    const turn: ChatTurn = { role: 'user', content: v.ask.prompt(question, where) };
     this.set({ thinking: true });
-    this.notify({ heard: question, title: 'Düşünüyorum…', icon: 'chatbubble-ellipses-outline' }, 0);
+    this.notify({ heard: question, title: v.card.thinking, icon: 'chatbubble-ellipses-outline' }, 0);
     this.thinkingCard = this.feedbackId;
     // Keep listening meanwhile: "sus" or a new command drops the answer.
     this.resume();
@@ -987,11 +1010,7 @@ export class VoiceSession {
       this.set({ thinking: false });
       const code = err instanceof ApiError ? err.code : '';
       const line =
-        code === 'ASSISTANT_NOT_CONFIGURED'
-          ? 'Asistan şu an kapalı.'
-          : code === 'NETWORK_ERROR' || code === 'TIMEOUT'
-            ? 'Şu an asistana ulaşamıyorum. Bağlantını kontrol eder misin?'
-            : 'Şu an cevap veremedim. Birazdan tekrar sorabilirsin.';
+        code === 'ASSISTANT_NOT_CONFIGURED' ? v.say.assistantOff : code === 'NETWORK_ERROR' || code === 'TIMEOUT' ? v.say.assistantUnreachable : v.say.assistantFailed;
       this.notify({ heard: question, title: line, icon: 'cloud-offline-outline' }, 6000);
       this.say(line);
     }

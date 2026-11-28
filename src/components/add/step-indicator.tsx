@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 type State = 'done' | 'active' | 'todo';
 
@@ -22,6 +23,7 @@ interface Props {
  * moves on. Read out as one line ("Adım 2 / 3: Video").
  */
 export function StepIndicator({ steps, current, currentDone }: Props) {
+  const ui = useStrings().browse.ui;
   const stateOf = (i: number): State => (i < current || (i === current && currentDone) ? 'done' : i === current ? 'active' : 'todo');
 
   return (
@@ -29,7 +31,7 @@ export function StepIndicator({ steps, current, currentDone }: Props) {
       style={styles.row}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`Adım ${current + 1} / ${steps.length}: ${steps[current]}${currentDone ? ', tamamlandı' : ''}`}>
+      accessibilityLabel={`${ui.stepSpoken(current + 1, steps.length)}: ${steps[current]}${currentDone ? `, ${ui.stepCompleted}` : ''}`}>
       {steps.map((label, i) => (
         <Fragment key={label}>
           {i > 0 ? <Segment filled={stateOf(i - 1) === 'done'} /> : null}

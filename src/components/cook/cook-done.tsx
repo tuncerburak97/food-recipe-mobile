@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { StickyFooter } from '@/components/ui/layout';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 import { journalErrorText } from '@/lib/journal';
 import type { RecipeEntry } from '@/lib/types';
@@ -32,9 +33,10 @@ export function DoneMark({ size = 88 }: { size?: number }) {
 /** A short, calm "well done" over the screen when a step is completed. Taps pass through. */
 export function Celebration({ index, total }: { index: number; total: number }) {
   const { colors } = useTheme();
+  const t = useStrings().cook.celebration;
   const left = total - index;
-  const title = left === 0 ? 'Son adım da tamam' : `Adım ${index} tamam`;
-  const sub = left === 0 ? 'Tüm adımlar bitti' : left === 1 ? 'Bir adım kaldı' : `${left} adım kaldı`;
+  const title = left === 0 ? t.lastDone : t.stepDone(index);
+  const sub = left === 0 ? t.allDone : t.stepsLeft(left);
   return (
     <Animated.View
       entering={FadeIn.duration(140)}
@@ -77,10 +79,12 @@ export function FinishedSummary({
   minutes: number | null;
 }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.cook.finished;
   const all = doneCount === total;
   const stats = [
-    { label: 'Adım', value: `${doneCount}/${total}` },
-    ...(minutes != null ? [{ label: 'Süre', value: `${minutes} dk` }] : []),
+    { label: t.statSteps, value: `${doneCount}/${total}` },
+    ...(minutes != null ? [{ label: t.statTime, value: s.common.format.minutes(minutes) }] : []),
   ];
   return (
     <View style={styles.finished}>
@@ -89,10 +93,10 @@ export function FinishedSummary({
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(120).duration(260)} style={styles.texts}>
         <Text variant="display" align="center" accessibilityRole="header">
-          Afiyet olsun{name ? `, ${name}` : ''}
+          {t.title(name)}
         </Text>
         <Text variant="body" color="textSecondary" align="center" style={styles.message}>
-          {all ? 'Bütün adımları tamamladın. Ellerine sağlık.' : 'Ellerine sağlık. İşaretlemediğin adımlara yine göz atabilirsin.'}
+          {all ? t.allDone : t.someLeft}
         </Text>
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(200).duration(260)} style={[styles.stats, { borderColor: colors.border }]}>
@@ -138,6 +142,8 @@ export function FinishedFooter({
   /** "Baştan pişir". */
   onRestart: () => void;
 }) {
+  const s = useStrings();
+  const t = s.cook.finished;
   const key = useDraftKey(entry.id);
   const draft = useJournalDraft(key);
   const unsaved = hasUnsaved(draft);
@@ -145,7 +151,7 @@ export function FinishedFooter({
   const save = async () => {
     const log = await saveDraft(key, entry.id);
     Haptics.notificationAsync(log ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
-    if (log) AccessibilityInfo.announceForAccessibility('Günlüğe kaydedildi');
+    if (log) AccessibilityInfo.announceForAccessibility(s.journal.form.saved);
   };
   const restart = () => {
     if (draft.status === 'saved') clearDraft(key);
@@ -160,17 +166,17 @@ export function FinishedFooter({
         </Text>
       ) : null}
       {unsaved ? (
-        <Button title="Günlüğe kaydet" icon="checkmark" loading={draft.status === 'saving'} onPress={save} style={styles.main} />
+        <Button title={s.journal.form.save} icon="checkmark" loading={draft.status === 'saving'} onPress={save} style={styles.main} />
       ) : (
-        <Button title="Tarife dön" onPress={onClose} style={styles.main} />
+        <Button title={t.backToRecipe} onPress={onClose} style={styles.main} />
       )}
       <View style={styles.row}>
         {unsaved ? (
-          <Button title="Tarife dön" variant="secondary" size="md" onPress={onClose} style={styles.flex} />
+          <Button title={t.backToRecipe} variant="secondary" size="md" onPress={onClose} style={styles.flex} />
         ) : (
-          <Button title="Adımlara göz at" variant="secondary" size="md" onPress={onReview} style={styles.flex} />
+          <Button title={t.reviewSteps} variant="secondary" size="md" onPress={onReview} style={styles.flex} />
         )}
-        <Button title="Baştan pişir" variant="ghost" size="md" icon="refresh-outline" onPress={restart} style={styles.flex} />
+        <Button title={t.cookAgain} variant="ghost" size="md" icon="refresh-outline" onPress={restart} style={styles.flex} />
       </View>
     </StickyFooter>
   );

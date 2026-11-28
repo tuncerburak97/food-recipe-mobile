@@ -16,6 +16,7 @@ import { SheetLayout, StickyFooter } from '@/components/ui/layout';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { capitalize } from '@/lib/format';
 import {
@@ -36,6 +37,8 @@ import { showToast } from '@/store/toast';
  */
 export default function ShoppingScreen() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.kitchen.shopping;
   const bottom = useListBottomPadding('stack');
   const shopping = useShopping();
   const add = useAddShopping();
@@ -75,7 +78,7 @@ export default function ShoppingScreen() {
     remove
       .mutateAsync(item)
       .then(() =>
-        showToast({ title: `${capitalize(item.name)} listeden çıkarıldı`, action: { label: 'Geri al', onPress: () => void undoRemove(item) } }),
+        showToast({ title: t.removed(capitalize(item.name)), action: { label: s.common.actions.undo, onPress: () => void undoRemove(item) } }),
       )
       .catch(failed);
 
@@ -85,7 +88,7 @@ export default function ShoppingScreen() {
       .then((res) => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const n = res.moved?.length ?? 0;
-        showToast({ title: `${n} ürün dolabına eklendi`, action: { label: 'Dolabım', onPress: () => router.push('/pantry') } });
+        showToast({ title: t.moved(n), action: { label: s.kitchen.pantry.title, onPress: () => router.push('/pantry') } });
       })
       .catch(failed);
 
@@ -98,7 +101,7 @@ export default function ShoppingScreen() {
       await Share.share({ message });
     } catch {
       await Clipboard.setStringAsync(message).catch(() => {});
-      showToast({ title: 'Liste kopyalandı', message: 'İstediğin yere yapıştırabilirsin.' });
+      showToast({ title: t.copiedTitle, message: t.copiedMessage });
     }
   };
 
@@ -114,25 +117,24 @@ export default function ShoppingScreen() {
     empty = (
       <EmptyState
         icon="cart-outline"
-        title="Listen boş"
-        message="Bir tarifte eksik olanları tek dokunuşla buraya ekleyebilirsin. Ya da yukarıya yazarak ekle.">
-        <Button title="Tariflerime göz at" variant="secondary" onPress={() => router.navigate('/my-recipes')} />
+        title={t.emptyTitle}
+        message={t.emptyMessage}>
+        <Button title={t.browse} variant="secondary" onPress={() => router.navigate('/my-recipes')} />
       </EmptyState>
     );
   }
 
   const left = count - checked;
-  const subtitle =
-    count === 0 ? 'Tariflerde eksik olanlar burada toplanır.' : checked > 0 ? `${left} ürün alınacak · ${checked} alındı` : `${count} ürün alınacak`;
+  const subtitle = count === 0 ? t.subtitleEmpty : checked > 0 ? t.toBuyAndBought(left, checked) : t.toBuy(count);
 
   return (
     <SheetLayout
       header={
         <PageHeader
           back
-          title="Alışveriş listesi"
+          title={t.title}
           subtitle={subtitle}
-          right={count > 0 ? <IconButton icon="share-outline" label="Listeyi paylaş" onPress={() => void share()} /> : undefined}
+          right={count > 0 ? <IconButton icon="share-outline" label={t.share} onPress={() => void share()} /> : undefined}
         />
       }>
       <SectionList
@@ -145,13 +147,13 @@ export default function ShoppingScreen() {
         ListHeaderComponent={
           <View style={styles.add}>
             <AddField
-              label="Listeye ekle"
+              label={t.addLabel}
               value={draft}
               onChangeText={setDraft}
               onSubmit={addText}
               busy={add.isPending}
-              placeholder="ör. ekmek, süt, maydanoz"
-              help={count === 0 ? 'Birden fazlasını virgülle ayırarak yazabilirsin.' : undefined}
+              placeholder={t.placeholder}
+              help={count === 0 ? t.help : undefined}
             />
           </View>
         }
@@ -172,9 +174,9 @@ export default function ShoppingScreen() {
       {checked > 0 ? (
         <StickyFooter>
           <Text variant="footnote" color="textSecondary" align="center">
-            {checked} ürün listeden çıkıp Dolabım’a eklenecek
+            {t.moveHint(checked)}
           </Text>
-          <Button title="Aldıklarımı dolaba ekle" icon="file-tray-stacked-outline" loading={move.isPending} onPress={moveToPantry} />
+          <Button title={t.move} icon="file-tray-stacked-outline" loading={move.isPending} onPress={moveToPantry} />
         </StickyFooter>
       ) : null}
     </SheetLayout>

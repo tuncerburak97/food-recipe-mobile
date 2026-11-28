@@ -6,7 +6,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } f
 import { DislikesPicker } from '@/components/onboarding/dislikes-step';
 import { MultiChoice, SingleChoice } from '@/components/onboarding/option-card';
 import { QuestionNote } from '@/components/onboarding/question-step';
-import { QUESTIONS, type MultiQuestion, type StepId } from '@/components/onboarding/steps';
+import { questionsFor, type MultiQuestion, type StepId } from '@/components/onboarding/steps';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/empty-state';
 import { StickyFooter } from '@/components/ui/layout';
@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { emptyProfile, personaFor, type CookProfile } from '@/lib/profile';
 import { useMe, useSaveProfile } from '@/lib/queries';
@@ -23,17 +24,16 @@ import type { AppUser } from '@/lib/types';
 /** The onboarding questions in the order they are shown here; dislikes sit after allergies. */
 const SECTIONS: StepId[] = ['household', 'frequency', 'skill', 'minutes', 'diet', 'allergies', 'dislikes', 'cuisines', 'spice', 'equipment', 'goals', 'budget'];
 
-const TITLE = 'Bilgiler ve tercihler';
-
 /** Profil → "Kişisel bilgiler ve tercihler": the name and every onboarding answer, editable and saved together. */
 export default function ProfileScreen() {
   const { colors } = useTheme();
+  const t = useStrings().profile;
   const me = useMe().data;
   if (!me) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-        <ScreenHeader title={TITLE} tone="muted" />
-        <LoadingState label="Bilgilerin yükleniyor" />
+        <ScreenHeader title={t.title} tone="muted" />
+        <LoadingState label={t.loading} />
       </View>
     );
   }
@@ -42,6 +42,9 @@ export default function ProfileScreen() {
 
 function ProfileForm({ me }: { me: AppUser }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.profile;
+  const questions = questionsFor(s);
   const save = useSaveProfile();
   const initial = { ...emptyProfile(), ...me.profile };
   const [name, setName] = useState(me.name);
@@ -59,7 +62,7 @@ function ProfileForm({ me }: { me: AppUser }) {
 
   const submit = () =>
     save.mutate(
-      { name: name.trim(), profile: { ...profile, persona: personaFor(profile).title } },
+      { name: name.trim(), profile: { ...profile, persona: personaFor(profile).saved } },
       {
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -71,22 +74,22 @@ function ProfileForm({ me }: { me: AppUser }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.screen, { backgroundColor: colors.surface }]}>
-      <ScreenHeader title={TITLE} tone="muted" />
+      <ScreenHeader title={t.title} tone="muted" />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
         <Text variant="callout" color="textSecondary">
-          Tarifler bu bilgilere göre hazırlanır. Değiştirdiğin bilgiler bir sonraki tariften itibaren geçerli olur.
+          {t.intro}
         </Text>
 
-        <Section title="Adın" first>
+        <Section title={t.name} first>
           <TextField
-            accessibilityLabel="Adın"
+            accessibilityLabel={t.name}
             value={name}
             onChangeText={setName}
-            placeholder="Adın"
+            placeholder={t.name}
             maxLength={40}
             autoCapitalize="words"
             autoCorrect={false}
@@ -97,12 +100,12 @@ function ProfileForm({ me }: { me: AppUser }) {
         {SECTIONS.map((id) => {
           if (id === 'dislikes') {
             return (
-              <Section key={id} title="Sevmediğin malzemeler">
+              <Section key={id} title={t.dislikes}>
                 <DislikesPicker values={profile.dislikes} onChange={(dislikes) => set({ dislikes })} />
               </Section>
             );
           }
-          const q = QUESTIONS[id];
+          const q = questions[id];
           if (!q) return null;
           if (q.kind === 'single') {
             return (
@@ -113,7 +116,7 @@ function ProfileForm({ me }: { me: AppUser }) {
           }
           const values = profile[q.field] as string[];
           return (
-            <Section key={id} title={q.title} hint={q.max ? `En fazla ${q.max}` : undefined}>
+            <Section key={id} title={q.title} hint={q.max ? t.upTo(q.max) : undefined}>
               {q.note && q.noteIcon === 'shield-checkmark' && <QuestionNote icon={q.noteIcon} text={q.note} />}
               <MultiChoice
                 options={q.options}
@@ -128,7 +131,7 @@ function ProfileForm({ me }: { me: AppUser }) {
       </ScrollView>
 
       <StickyFooter>
-        <Button title={changed ? 'Kaydet' : 'Değişiklik yok'} trailingIcon={null} onPress={submit} loading={save.isPending} disabled={!changed} />
+        <Button title={changed ? s.common.actions.save : t.noChanges} trailingIcon={null} onPress={submit} loading={save.isPending} disabled={!changed} />
       </StickyFooter>
     </KeyboardAvoidingView>
   );

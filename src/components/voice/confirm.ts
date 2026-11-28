@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+import { strings } from '@/i18n';
+
 /** Asks before a destructive step. React Native Web has no Alert, so the browser's confirm is used there. */
 export function confirmAction(title: string, message: string, action: string, onConfirm: () => void) {
   if (Platform.OS === 'web') {
@@ -8,7 +10,7 @@ export function confirmAction(title: string, message: string, action: string, on
     return;
   }
   Alert.alert(title, message, [
-    { text: 'Vazgeç', style: 'cancel' },
+    { text: strings().common.actions.cancel, style: 'cancel' },
     { text: action, style: 'destructive', onPress: onConfirm },
   ]);
 }

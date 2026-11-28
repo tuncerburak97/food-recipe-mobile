@@ -7,6 +7,7 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, useStrings } from '@/i18n';
 import { capitalize, formatAmount, ingredientCount } from '@/lib/format';
 import type { Recipe } from '@/lib/types';
 
@@ -15,6 +16,9 @@ const PREVIEW_COUNT = 6;
 /** What the recipe will look like, shown before saving. */
 export function RecipePreview({ recipe, imageUrl }: { recipe: Recipe; imageUrl?: string }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.add.result;
+  const lang = recipeLang(recipe);
   const ingredients = recipe.ingredient_groups.flatMap((g) => g.ingredients);
   const total = ingredientCount(recipe);
   const rest = total - PREVIEW_COUNT;
@@ -25,7 +29,7 @@ export function RecipePreview({ recipe, imageUrl }: { recipe: Recipe; imageUrl?:
       {imageUrl ? <RecipeImage uri={imageUrl} style={styles.image} placeholderSize={64} transition={200} /> : null}
 
       <View style={styles.head}>
-        <Tag label="Tarifin hazır" icon="checkmark-circle" tone="success" />
+        <Tag label={t.ready} icon="checkmark-circle" tone="success" />
         <Text variant="display" accessibilityRole="header">
           {recipe.title}
         </Text>
@@ -34,34 +38,34 @@ export function RecipePreview({ recipe, imageUrl }: { recipe: Recipe; imageUrl?:
       <MetaPills recipe={recipe} />
 
       <Card
-        title="Malzemeler"
+        title={t.ingredients}
         right={
           <Text variant="subhead" color="textTertiary">
-            {total} malzeme
+            {s.common.words.ingredients(total)}
           </Text>
         }>
         <View>
           {ingredients.slice(0, PREVIEW_COUNT).map((ing, i) => (
             <View key={i} style={[styles.row, i === 0 ? styles.firstRow : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
               <Text variant="callout" weight={ing.quantity != null ? '700' : '400'} style={styles.amount} numberOfLines={1}>
-                {formatAmount(ing)}
+                {formatAmount(ing, lang)}
               </Text>
               <Text variant="callout" style={styles.flex} numberOfLines={2}>
-                {capitalize(ing.name)}
+                {capitalize(ing.name, lang)}
               </Text>
             </View>
           ))}
         </View>
         {rest > 0 ? (
           <Text variant="subhead" color="textSecondary">
-            ve {rest} malzeme daha
+            {t.andMore(rest)}
           </Text>
         ) : null}
       </Card>
 
       {steps > 0 ? (
         <Text variant="subhead" color="textSecondary" style={styles.note}>
-          Yapılışı {steps} adım. Kaydedince tarifin tamamını görebilirsin.
+          {t.stepsNote(steps)}
         </Text>
       ) : null}
     </View>

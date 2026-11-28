@@ -9,6 +9,7 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { prepareAlarms } from '@/lib/alarm';
 import { upperTr } from '@/lib/format';
 import {
@@ -49,6 +50,7 @@ const RUNNING_BORDER = 1.5;
  */
 export function StepTimer({ entryId, recipeTitle, stepOrder, stepText, minutes, estimated }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().cook.timer;
   const timer = useTimers().find((t) => t.id === timerId(entryId, stepOrder));
   const now = useNow(timer?.status === 'running');
   const [planned, setPlanned] = useState(Math.min(MAX, Math.max(MIN, Math.round(minutes))));
@@ -68,7 +70,7 @@ export function StepTimer({ entryId, recipeTitle, stepOrder, stepText, minutes, 
   };
   const start = () => {
     prepareAlarms(); // asks for notification permission the first time
-    startTimer({ entryId, recipeTitle, stepOrder, minutes: planned, label: `Adım ${stepOrder}: ${shorten(stepText)}` });
+    startTimer({ entryId, recipeTitle, stepOrder, minutes: planned, label: t.label(stepOrder, shorten(stepText)) });
   };
   const add = (m: number) => {
     if (!timer) return;
@@ -77,7 +79,7 @@ export function StepTimer({ entryId, recipeTitle, stepOrder, stepText, minutes, 
   };
 
   const toggle = running ? () => pauseTimer(timer.id) : paused ? () => resumeTimer(timer.id) : start;
-  const toggleLabel = running ? 'Duraklat' : paused ? 'Devam' : rang ? 'Yeniden başlat' : 'Başlat';
+  const toggleLabel = running ? t.pause : paused ? t.resume : rang ? t.restart : t.start;
 
   return (
     <View
@@ -92,21 +94,21 @@ export function StepTimer({ entryId, recipeTitle, stepOrder, stepText, minutes, 
       ]}>
       <View style={styles.head}>
         <Text variant="overline" color="textTertiary" style={styles.flex}>
-          {upperTr('Zamanlayıcı')}
+          {upperTr(t.title)}
         </Text>
         {running ? (
-          <Tag tone="accent" icon="timer-outline" label="Çalışıyor" />
+          <Tag tone="accent" icon="timer-outline" label={t.running} />
         ) : paused ? (
-          <Tag icon="pause-outline" label="Duraklatıldı" />
+          <Tag icon="pause-outline" label={t.paused} />
         ) : rang ? (
-          <Tag tone="warning" icon="alarm-outline" label="Süre doldu" />
+          <Tag tone="warning" icon="alarm-outline" label={t.timesUp} />
         ) : estimated ? (
-          <Tag label="Tahmini süre" />
+          <Tag label={t.estimated} />
         ) : null}
       </View>
 
       <View style={styles.clockRow}>
-        {!timer && <IconButton icon="remove" label="Bir dakika azalt" tone="muted" size={52} onPress={() => adjust(-1)} disabled={planned <= MIN} />}
+        {!timer && <IconButton icon="remove" label={t.minusOne} tone="muted" size={52} onPress={() => adjust(-1)} disabled={planned <= MIN} />}
         <Text
           variant="numeral"
           color={paused ? 'textSecondary' : 'text'}
@@ -114,49 +116,47 @@ export function StepTimer({ entryId, recipeTitle, stepOrder, stepText, minutes, 
           numberOfLines={1}
           adjustsFontSizeToFit
           accessibilityRole="timer"
-          accessibilityLabel={timer ? `${formatClock(left)} kaldı` : `${planned} dakika`}
+          accessibilityLabel={timer ? t.leftA11y(formatClock(left)) : t.minutesA11y(planned)}
           style={styles.clock}>
           {formatClock(left)}
         </Text>
-        {!timer && <IconButton icon="add" label="Bir dakika artır" tone="muted" size={52} onPress={() => adjust(1)} disabled={planned >= MAX} />}
+        {!timer && <IconButton icon="add" label={t.plusOne} tone="muted" size={52} onPress={() => adjust(1)} disabled={planned >= MAX} />}
       </View>
 
-      {timer && <ProgressBar value={progress} height={6} label="Geçen süre" />}
+      {timer && <ProgressBar value={progress} height={6} label={t.elapsed} />}
 
       <Button
         title={toggleLabel}
         icon={running ? 'pause-outline' : 'play-outline'}
         variant={running ? 'secondary' : 'dark'}
         onPress={toggle}
-        accessibilityHint={running ? 'Zamanlayıcıyı duraklatır' : 'Zamanlayıcıyı başlatır'}
+        accessibilityHint={running ? t.pauseHint : t.startHint}
       />
 
       {timer ? (
         <View style={styles.actions}>
-          <Button title="+1 dk" variant="secondary" size="sm" onPress={() => add(1)} accessibilityHint="Bir dakika ekler" style={styles.action} />
-          <Button title="+5 dk" variant="secondary" size="sm" onPress={() => add(5)} accessibilityHint="Beş dakika ekler" style={styles.action} />
+          <Button title={t.addMinutes(1)} variant="secondary" size="sm" onPress={() => add(1)} accessibilityHint={t.addOneHint} style={styles.action} />
+          <Button title={t.addMinutes(5)} variant="secondary" size="sm" onPress={() => add(5)} accessibilityHint={t.addFiveHint} style={styles.action} />
           <Button
-            title="Sıfırla"
+            title={t.reset}
             variant="outline"
             size="sm"
             onPress={() => removeTimer(timer.id)}
-            accessibilityHint="Zamanlayıcıyı kapatır, süre başa döner"
+            accessibilityHint={t.resetHint}
             style={styles.action}
           />
           <Button
-            title="Bitti"
+            title={t.finish}
             variant="outline"
             size="sm"
             onPress={() => finishTimer(timer.id)}
-            accessibilityHint="Bu adım bitti, zamanlayıcıyı kapatır"
+            accessibilityHint={t.finishHint}
             style={styles.action}
           />
         </View>
       ) : (
         <Text variant="footnote" color="textSecondary" align="center">
-          {minutes !== planned
-            ? `Tarifte ${minutes} dk yazıyor, sen ${planned} dk ayarladın.`
-            : 'Süreyi − / + ile değiştirebilirsin. Süre dolunca alarm çalar, telefon kilitliyken de.'}
+          {minutes !== planned ? t.adjusted(minutes, planned) : t.help}
         </Text>
       )}
     </View>

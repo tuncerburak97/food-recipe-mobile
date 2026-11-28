@@ -11,6 +11,7 @@ import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { WizardLayout } from '@/components/ui/wizard-layout';
+import { lower, useStrings } from '@/i18n';
 import { useLimitGate } from '@/lib/access';
 import { describeError, isLimitError } from '@/lib/api';
 import {
@@ -19,7 +20,6 @@ import {
   GOALS,
   MEALS,
   MOODS,
-  NOTE_IDEAS,
   PANTRY_MODES,
   TASTES,
   TIMES,
@@ -33,16 +33,6 @@ import type { ChefRequest } from '@/lib/types';
 
 type Step = 'ingredients' | 'meal' | 'taste' | 'goal' | 'mood' | 'amount' | 'extras';
 const STEPS: Step[] = ['ingredients', 'meal', 'taste', 'goal', 'mood', 'amount', 'extras'];
-
-const HEADINGS: Record<Step, { title: string; subtitle: string }> = {
-  ingredients: { title: 'Elinde neler var?', subtitle: 'Yaz ya da aşağıdan seç. Tuz, yağ, su gibi temel şeyleri yazmana gerek yok.' },
-  meal: { title: 'Hangi öğün için?', subtitle: 'Tarifi öğüne göre hazırlayalım.' },
-  taste: { title: 'Tatlı mı, tuzlu mu?', subtitle: 'Canın hangisini çekiyor?' },
-  goal: { title: 'Bu tarif nasıl olsun?', subtitle: 'Diyette, sporda ya da sadece keyif için; sana göre hazırlayalım.' },
-  mood: { title: 'Canın ne çekiyor?', subtitle: 'Bugünkü ruh haline göre bir tarif.' },
-  amount: { title: 'Kaç kişi, ne kadar vakit?', subtitle: 'Ölçüleri, adımları ve uğraşı buna göre ayarlayacağız.' },
-  extras: { title: 'Son bir şey', subtitle: 'İki kısa soru daha. Notu boş bırakabilirsin.' },
-};
 
 /**
  * "Elimde ne var?": the user lists what they have and answers four quick questions about today;
@@ -69,12 +59,12 @@ function noteParts(note: string): string[] {
     .filter(Boolean);
 }
 function hasIdea(note: string, idea: string): boolean {
-  const phrase = idea.toLocaleLowerCase('tr-TR');
-  return noteParts(note).some((p) => p.toLocaleLowerCase('tr-TR') === phrase);
+  const phrase = lower(idea);
+  return noteParts(note).some((p) => lower(p) === phrase);
 }
 function toggleIdea(note: string, idea: string): string {
-  const phrase = idea.toLocaleLowerCase('tr-TR');
-  if (hasIdea(note, idea)) return noteParts(note).filter((p) => p.toLocaleLowerCase('tr-TR') !== phrase).join(', ');
+  const phrase = lower(idea);
+  if (hasIdea(note, idea)) return noteParts(note).filter((p) => lower(p) !== phrase).join(', ');
   return [note.trim(), phrase].filter(Boolean).join(', ');
 }
 
@@ -90,6 +80,8 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
   const [forward, setForward] = useState(true);
   const [draft, setDraft] = useState('');
   const start = useStartGeneration();
+  const s = useStrings();
+  const t = s.chef;
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
 
@@ -107,7 +99,7 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
     start.mutate(final, {
       onSuccess: () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        showToast({ title: 'Tarifin hazırlanıyor', message: 'Hazır olunca haber vereceğiz. Bu sırada uygulamayı kullanabilirsin.' }, 5000);
+        showToast(t.started, 5000);
         close();
       },
       onError: (e) => {
@@ -133,18 +125,18 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
   const summary =
     step === 'ingredients'
       ? req.ingredients.length > 0
-        ? `${req.ingredients.length} malzeme seçili`
+        ? t.summary.selected(req.ingredients.length)
         : draft.trim()
           ? undefined
-          : 'Devam etmek için en az bir malzeme ekle'
+          : t.summary.needOne
       : last
-        ? 'Tarif hazır olunca sana haber vereceğiz.'
+        ? t.summary.willNotify
         : undefined;
 
-  const heading = HEADINGS[step];
+  const heading = t.headings[step];
   return (
     <WizardLayout
-      flow="Elimdekilerle tarif"
+      flow={t.flow}
       title={heading.title}
       hint={heading.subtitle}
       step={index + 1}
@@ -154,7 +146,7 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
       forward={forward}
       summary={summary}
       next={{
-        label: last ? 'Tarifimi oluştur' : 'Devam',
+        label: last ? t.create : s.common.actions.next,
         onPress: next,
         loading: start.isPending,
         disabled: !canContinue,
@@ -180,8 +172,8 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
 
       {step === 'taste' && (
         <View style={styles.list} accessibilityRole="radiogroup">
-          {TASTES.map((t) => (
-            <ChoiceCard key={t.value} title={t.label} description={t.hint} selected={req.taste === t.value} onPress={() => choose({ taste: t.value })} />
+          {TASTES.map((o) => (
+            <ChoiceCard key={o.value} title={o.label} description={o.hint} selected={req.taste === o.value} onPress={() => choose({ taste: o.value })} />
           ))}
         </View>
       )}
@@ -200,7 +192,7 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
             ))}
           </View>
           {req.goal === 'light' && (
-            <Question title="Porsiyon başına en fazla">
+            <Question title={t.calories.title}>
               <View style={styles.grid} accessibilityRole="radiogroup">
                 {CALORIE_LIMITS.map((c) => (
                   <ChoiceCard
@@ -230,24 +222,24 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
           <Card>
             <View style={styles.servings}>
               <View style={styles.flex}>
-                <Text variant="headline">Kaç kişilik?</Text>
+                <Text variant="headline">{t.servings.title}</Text>
                 <Text variant="subhead" color="textSecondary">
-                  Ölçüler buna göre ayarlanır
+                  {t.servings.hint}
                 </Text>
               </View>
-              <Stepper value={req.servings} onChange={(servings) => update({ servings })} max={12} unit="kişilik" suffix="kişi" />
+              <Stepper value={req.servings} onChange={(servings) => update({ servings })} max={12} unit={t.servings.unit(req.servings)} suffix={t.servings.suffix(req.servings)} />
             </View>
           </Card>
 
-          <Question title="Ne kadar vaktin var?">
+          <Question title={t.time.title}>
             <View style={styles.grid} accessibilityRole="radiogroup">
-              {TIMES.map((t) => (
-                <ChoiceCard key={t.value} compact title={t.label} selected={req.max_minutes === t.value} onPress={() => update({ max_minutes: t.value })} />
+              {TIMES.map((o) => (
+                <ChoiceCard key={o.value} compact title={o.label} selected={req.max_minutes === o.value} onPress={() => update({ max_minutes: o.value })} />
               ))}
             </View>
           </Question>
 
-          <Question title="Ne kadar uğraşalım?">
+          <Question title={t.efforts.title}>
             <View style={styles.list} accessibilityRole="radiogroup">
               {EFFORTS.map((e) => (
                 <ChoiceCard key={e.value} title={e.label} description={e.hint} selected={req.effort === e.value} onPress={() => update({ effort: e.value })} />
@@ -259,7 +251,7 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
 
       {step === 'extras' && (
         <View style={styles.sections}>
-          <Question title="Eksik malzeme eklenebilir mi?">
+          <Question title={t.pantryModes.title}>
             <View style={styles.list} accessibilityRole="radiogroup">
               {PANTRY_MODES.map((m) => (
                 <ChoiceCard
@@ -275,18 +267,18 @@ function ChefFlow({ profile }: { profile?: CookProfile }) {
 
           <View style={styles.note}>
             <TextField
-              label="Eklemek istediğin bir not (isteğe bağlı)"
+              label={t.note.label}
               value={req.note}
               onChangeText={(note) => update({ note })}
-              placeholder="ör. tek tava olsun, çocuklar da yiyecek"
+              placeholder={t.note.placeholder}
               multiline
               maxLength={300}
             />
             <Text variant="overline" color="textTertiary" style={styles.overline}>
-              {upperTr('Hızlı ekle')}
+              {upperTr(t.note.quickAdd)}
             </Text>
             <ChipWrap>
-              {NOTE_IDEAS.map((idea) => {
+              {t.note.ideas.map((idea) => {
                 const on = hasIdea(req.note, idea);
                 return (
                   <Chip
