@@ -9,6 +9,7 @@ import { ProgressBar } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { lengthLabel, tellerTitle } from '@/lib/voice-recipe';
 
 import { VoiceStages, type Stage } from './voice-stages';
@@ -35,6 +36,8 @@ interface Props {
  */
 export function ProcessStep({ flow, step, totalSteps, teller, durationSec, stages, error, uploaded, attempt, onClose, footer }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.voiceRecipe.process;
   const insets = useSafeAreaInsets();
   const top = Platform.OS === 'ios' ? 14 : insets.top + 8;
 
@@ -47,20 +50,20 @@ export function ProcessStep({ flow, step, totalSteps, teller, durationSec, stage
             <Text variant="footnote" color="textSecondary" align="center" numberOfLines={1}>
               {flow}
             </Text>
-            <Text variant="subhead" weight="700" align="center" accessibilityLabel={`Adım ${step} / ${totalSteps}`}>
-              Adım {step}/{totalSteps}
+            <Text variant="subhead" weight="700" align="center" accessibilityLabel={t.stepSpoken(step, totalSteps)}>
+              {t.step(step, totalSteps)}
             </Text>
           </View>
-          <IconButton icon="close" label="Kapat" tone="muted" onPress={onClose} />
+          <IconButton icon="close" label={s.common.actions.close} tone="muted" onPress={onClose} />
         </View>
-        <ProgressBar value={step / totalSteps} label={`Adım ${step} / ${totalSteps}`} />
+        <ProgressBar value={step / totalSteps} label={t.stepSpoken(step, totalSteps)} />
       </View>
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInRight.duration(240)} style={styles.body}>
           <View style={styles.titles}>
             <Text variant="title" accessibilityRole="header">
-              {error ? 'Tarif hazırlanamadı' : 'Tarifin hazırlanıyor'}
+              {error ? t.failed : t.preparing}
             </Text>
             <Text variant="callout" color="textSecondary">
               {tellerTitle(teller)} · {lengthLabel(durationSec)}
@@ -84,7 +87,7 @@ export function ProcessStep({ flow, step, totalSteps, teller, durationSec, stage
               <Elapsed key={attempt} />
               {uploaded ? (
                 <Text variant="footnote" color="textSecondary">
-                  Bu ekranı kapatsan da tarif hazırlanmaya devam eder; hazır olunca Tariflerim’de olur.
+                  {t.keepsGoing}
                 </Text>
               ) : null}
             </View>
@@ -99,14 +102,15 @@ export function ProcessStep({ flow, step, totalSteps, teller, durationSec, stage
 
 /** Seconds since this try started, so a long wait still feels alive. */
 function Elapsed() {
+  const t = useStrings().voiceRecipe.process;
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
-    const clock = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const clock = setInterval(() => setSeconds((n) => n + 1), 1000);
     return () => clearInterval(clock);
   }, []);
   return (
     <Text variant="footnote" color="textTertiary" style={styles.tabular}>
-      {seconds} sn · Genelde yarım dakika kadar sürer
+      {t.elapsed(seconds)}
     </Text>
   );
 }

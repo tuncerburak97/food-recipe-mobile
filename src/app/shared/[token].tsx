@@ -18,6 +18,7 @@ import { Text } from '@/components/ui/text';
 import { categoryLabel } from '@/constants/categories';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, useStrings } from '@/i18n';
 import { track, useRecipeTracking } from '@/lib/analytics';
 import { api, describeError } from '@/lib/api';
 import { upperTr } from '@/lib/format';
@@ -33,6 +34,8 @@ const OVERLAP = 28;
 export default function SharedRecipeScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.recipe;
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['shared', token], queryFn: () => api.getShared(token), enabled: !!token });
@@ -58,7 +61,7 @@ export default function SharedRecipeScreen() {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <ScreenHeader onBack={close} />
-        {query.isPending ? <LoadingState label="Tarif yükleniyor" /> : <ErrorState title={err.title} message={err.message} onRetry={() => query.refetch()} />}
+        {query.isPending ? <LoadingState label={t.loading} /> : <ErrorState title={err.title} message={err.message} onRetry={() => query.refetch()} />}
       </View>
     );
   }
@@ -73,7 +76,7 @@ export default function SharedRecipeScreen() {
         <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
           <View style={styles.titleBlock}>
             <Text variant="overline" color="accentText">
-              {upperTr(sharedBy ? `${sharedBy} seninle paylaştı` : 'Seninle paylaşıldı')}
+              {upperTr(sharedBy ? t.shared.by(sharedBy) : t.shared.withYou)}
             </Text>
             <Text variant="display" accessibilityRole="header">
               {recipe.title}
@@ -91,14 +94,14 @@ export default function SharedRecipeScreen() {
           <MetaLine recipe={recipe} />
           <View style={styles.section}>
             <Text variant="title2" accessibilityRole="header">
-              Malzemeler
+              {t.tabs.ingredients}
             </Text>
-            <IngredientChecklist groups={recipe.ingredient_groups} checkable={false} />
+            <IngredientChecklist groups={recipe.ingredient_groups} checkable={false} lang={recipeLang(recipe)} />
           </View>
           {recipe.steps.length > 0 ? (
             <View style={styles.section}>
               <Text variant="title2" accessibilityRole="header">
-                Yapılışı
+                {t.tabs.method}
               </Text>
               <StepList recipe={recipe} />
             </View>
@@ -107,14 +110,14 @@ export default function SharedRecipeScreen() {
       </ScrollView>
 
       <View style={[styles.floating, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <IconButton icon="close" label="Kapat" tone="overlay" onPress={close} />
+        <IconButton icon="close" label={s.common.actions.close} tone="overlay" onPress={close} />
       </View>
 
       <StickyFooter style={styles.footer}>
         {myEntryId ? (
-          <Button title="Defterimde aç" trailingIcon="arrow-forward" onPress={() => router.replace(`/recipe/${myEntryId}`)} />
+          <Button title={t.shared.openInMine} trailingIcon="arrow-forward" onPress={() => router.replace(`/recipe/${myEntryId}`)} />
         ) : (
-          <Button title="Defterime ekle" icon="bookmark-outline" onPress={() => save.mutate()} loading={save.isPending} />
+          <Button title={t.shared.addToMine} icon="bookmark-outline" onPress={() => save.mutate()} loading={save.isPending} />
         )}
       </StickyFooter>
     </View>

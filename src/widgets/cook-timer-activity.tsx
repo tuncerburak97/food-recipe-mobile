@@ -8,6 +8,10 @@ export type CookTimerProps = {
   title: string;
   /** Recipe title, plus "+1 zamanlayıcı daha" when several run. */
   subtitle: string;
+  /** "Süre doldu" / "Time's up", in the app's language (the widget has no dictionary of its own). */
+  doneLabel: string;
+  /** "Duraklatıldı" / "Paused", shown in front of the title while paused. */
+  pausedLabel: string;
   startedAt: number;
   endsAt: number;
   /** Set while paused: the countdown is shown frozen at this moment. */
@@ -33,7 +37,7 @@ function CookTimerActivity(props: CookTimerProps, environment: LiveActivityEnvir
 
   const clock = (size: number) =>
     done ? (
-      <Text modifiers={[font({ size: size * 0.7, weight: 'semibold' }), foregroundStyle(accent)]}>Süre doldu</Text>
+      <Text modifiers={[font({ size: size * 0.7, weight: 'semibold' }), foregroundStyle(accent)]}>{props.doneLabel || '0:00'}</Text>
     ) : (
       <Text
         timerInterval={range}
@@ -46,7 +50,7 @@ function CookTimerActivity(props: CookTimerProps, environment: LiveActivityEnvir
   const labels = (
     <VStack alignment="leading" spacing={2}>
       <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(light), lineLimit(2)]}>
-        {pauseTime ? `Duraklatıldı · ${props.title}` : props.title}
+        {pauseTime && props.pausedLabel ? `${props.pausedLabel} · ${props.title}` : props.title}
       </Text>
       <Text modifiers={[font({ size: 13 }), foregroundStyle(muted), lineLimit(1)]}>{props.subtitle}</Text>
     </VStack>

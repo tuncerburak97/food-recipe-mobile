@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Tarif Defteri",
+    "NSMicrophoneUsageDescription": "Tarifini sesle anlatabilmen ve pişirirken sesle komut verebilmen için mikrofon gerekiyor.",
+    "NSSpeechRecognitionUsageDescription": "Sesli komutlarını yazıya çevirebilmek için konuşma tanıma gerekiyor.",
+    "NSPhotoLibraryUsageDescription": "Pişirdiğin yemeğin fotoğrafını günlüğüne ekleyebilmen için fotoğraflarına erişim gerekiyor.",
+    "NSCameraUsageDescription": "Pişirdiğin yemeğin fotoğrafını çekebilmen için kamera gerekiyor."
+  },
+  "android": {
+    "app_name": "Tarif Defteri"
+  }
+}

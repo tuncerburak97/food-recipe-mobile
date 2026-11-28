@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import type { Creator } from '@/lib/types';
 
 /**
@@ -14,9 +15,10 @@ import type { Creator } from '@/lib/types';
  */
 export function CreatorRow({ creator, rank }: { creator: Creator; rank?: number }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const handle = `@${creator.username}`;
   const name = creator.full_name || handle;
-  const label = [rank != null ? `${rank}.` : null, creator.full_name || creator.username, creator.full_name ? handle : null, `${creator.recipe_count} tarif`]
+  const label = [rank != null ? `${rank}.` : null, creator.full_name || creator.username, creator.full_name ? handle : null, s.common.words.recipes(creator.recipe_count)]
     .filter(Boolean)
     .join(', ');
 
@@ -25,7 +27,7 @@ export function CreatorRow({ creator, rank }: { creator: Creator; rank?: number 
       onPress={() => router.push(`/creator/${encodeURIComponent(creator.username)}`)}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Hesabın tariflerini açar"
+      accessibilityHint={s.browse.creators.rowHint}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}>
       {rank != null ? (
         <Text variant="headline" color={rank <= 3 ? 'text' : 'textTertiary'} align="center" style={styles.rank}>
@@ -51,7 +53,7 @@ export function CreatorRow({ creator, rank }: { creator: Creator; rank?: number 
           {creator.recipe_count}
         </Text>
         <Text variant="caption" color="textTertiary">
-          tarif
+          {s.browse.creators.recipeWord(creator.recipe_count)}
         </Text>
       </View>
     </Pressable>

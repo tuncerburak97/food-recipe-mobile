@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform, TurboModuleRegistry } from 'react-native';
 
+import { strings } from '@/i18n';
 import type { AppConfig } from '@/lib/access';
 
 // Sign in with Apple and Google. Both need native code that exists only in builds made after they
@@ -51,21 +52,21 @@ export async function signInWithApple(): Promise<ProviderToken | null> {
     const cred = await Apple.signInAsync({
       requestedScopes: [Apple.AppleAuthenticationScope.FULL_NAME, Apple.AppleAuthenticationScope.EMAIL],
     });
-    if (!cred.identityToken) throw new SignInError('Apple girişten bilgi gelmedi. Tekrar dener misin?');
+    if (!cred.identityToken) throw new SignInError(strings().account.signIn.errors.appleNoToken);
     const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ').trim();
     return { provider: 'apple', identityToken: cred.identityToken, name: name || undefined };
   } catch (e) {
     if (e instanceof SignInError) throw e;
     const code = (e as { code?: string }).code;
     if (code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED') return null;
-    throw new SignInError('Apple ile giriş yapılamadı. Tekrar dener misin?');
+    throw new SignInError(strings().account.signIn.errors.appleFailed);
   }
 }
 
 /** Google Sign-In. Returns null when the user closed the sheet. */
 export async function signInWithGoogle(config: AppConfig): Promise<ProviderToken | null> {
   const g = config.auth.google;
-  if (!g) throw new SignInError('Google ile giriş şu an kapalı.');
+  if (!g) throw new SignInError(strings().account.signIn.errors.googleOff);
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { GoogleSignin, isSuccessResponse, isErrorWithCode, statusCodes } = require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
   try {
@@ -75,15 +76,15 @@ export async function signInWithGoogle(config: AppConfig): Promise<ProviderToken
     const res = await GoogleSignin.signIn();
     if (!isSuccessResponse(res)) return null;
     const token = res.data.idToken;
-    if (!token) throw new SignInError('Google girişten bilgi gelmedi. Tekrar dener misin?');
+    if (!token) throw new SignInError(strings().account.signIn.errors.googleNoToken);
     return { provider: 'google', identityToken: token, name: res.data.user.name ?? undefined };
   } catch (e) {
     if (e instanceof SignInError) throw e;
     if (isErrorWithCode(e)) {
       if (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS) return null;
-      if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new SignInError('Bu cihazda Google Play hizmetleri güncel değil.');
+      if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new SignInError(strings().account.signIn.errors.googlePlayServices);
     }
-    throw new SignInError('Google ile giriş yapılamadı. Tekrar dener misin?');
+    throw new SignInError(strings().account.signIn.errors.googleFailed);
   }
 }
 

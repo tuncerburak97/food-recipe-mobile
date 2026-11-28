@@ -20,6 +20,7 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useHomeNudges } from '@/hooks/use-home-nudges';
+import { useStrings } from '@/i18n';
 import { useAppConfig, welcomeIsQueued } from '@/lib/access';
 import { describeError } from '@/lib/api';
 import { useCategories, useCreators, useFeed, useGenerations, useMe } from '@/lib/queries';
@@ -40,6 +41,8 @@ const HOME_CATEGORIES = 6;
  */
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.home;
   const meQuery = useMe();
   const me = meQuery.data;
 
@@ -111,12 +114,12 @@ export default function HomeScreen() {
           ) : recent.isError ? (
             <ErrorState {...describeError(recent.error)} onRetry={() => recent.refetch()} />
           ) : featured.length === 0 ? (
-            <EmptyState icon="book-outline" title="Henüz tarif yok" message="Instagram’da ya da YouTube’da beğendiğin bir yemek videosunu ekleyerek başla.">
-              <Button title="Videodan tarif ekle" icon="logo-instagram" onPress={() => router.push('/add')} />
+            <EmptyState icon="book-outline" title={t.empty.title} message={t.empty.message}>
+              <Button title={s.browse.addFromVideo} icon="logo-instagram" onPress={() => router.push('/add')} />
             </EmptyState>
           ) : (
             <View style={styles.section}>
-              <SectionHeader title="Öne çıkan" action={{ label: 'Tümü', onPress: () => router.navigate('/search') }} />
+              <SectionHeader title={t.sections.featured} action={{ label: s.common.actions.seeAll, onPress: () => router.navigate('/search') }} />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -136,7 +139,7 @@ export default function HomeScreen() {
 
           {rest.length > 0 && (
             <View style={styles.section}>
-              <SectionHeader title="Son eklenenler" action={{ label: 'Tümü', onPress: () => router.navigate('/search') }} />
+              <SectionHeader title={t.sections.recent} action={{ label: s.common.actions.seeAll, onPress: () => router.navigate('/search') }} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.rail}>
                 {rest.map((e) => (
                   <RecipeCard key={e.id} entry={e} width={RAIL_CARD} mine={e.addedBy.id === me?.id} />
@@ -148,8 +151,8 @@ export default function HomeScreen() {
           {categoryCounts.length > 0 && (
             <View style={styles.section}>
               <SectionHeader
-                title="Kategoriler"
-                action={categoryCounts.length > HOME_CATEGORIES ? { label: 'Tümü', onPress: () => router.navigate('/search') } : undefined}
+                title={t.sections.categories}
+                action={categoryCounts.length > HOME_CATEGORIES ? { label: s.common.actions.seeAll, onPress: () => router.navigate('/search') } : undefined}
               />
               <CategoryTiles counts={categoryCounts.slice(0, HOME_CATEGORIES)} />
             </View>
@@ -158,9 +161,9 @@ export default function HomeScreen() {
           {topCreators.length > 0 && (
             <View style={styles.section}>
               <SectionHeader
-                title="Hesaplar"
-                subtitle="Tariflerin geldiği hesaplar"
-                action={{ label: 'Tümü', onPress: () => router.push('/creators') }}
+                title={t.sections.creators}
+                subtitle={t.sections.creatorsHint}
+                action={{ label: s.common.actions.seeAll, onPress: () => router.push('/creators') }}
               />
               <CreatorRail creators={topCreators} />
             </View>

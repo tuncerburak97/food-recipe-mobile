@@ -4,6 +4,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 /**
  * Round icon-only control.
@@ -30,6 +31,7 @@ interface Props {
 
 export function IconButton({ icon, label, onPress, tone = 'surface', size = TouchSize - 4, disabled, busy, badge, style }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
   const look = {
     surface: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
     muted: { backgroundColor: colors.surfaceMuted },
@@ -44,7 +46,7 @@ export function IconButton({ icon, label, onPress, tone = 'surface', size = Touc
       disabled={disabled || busy}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} yeni` : label}
+      accessibilityLabel={badge ? s.browse.ui.badgeNew(label, badge) : label}
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={({ pressed }) => [
         styles.base,

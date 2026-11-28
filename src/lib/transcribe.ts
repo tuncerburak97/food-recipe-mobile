@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { getLang } from '@/i18n';
 import { request } from '@/lib/api';
 
 /** One stretch of speech, in seconds from the start of the recording. */
@@ -18,7 +19,7 @@ export interface Transcript {
 }
 
 interface Options {
-  /** ISO 639-1 hint, default "tr". */
+  /** ISO 639-1 hint of the language spoken; default the app's language ("tr" or "en"). */
   language?: string;
   /** Words to expect (dish and ingredient names) for better accuracy. */
   prompt?: string;
@@ -47,7 +48,7 @@ export async function transcribeAudio(uri: string, opts: Options = {}): Promise<
   const ext = type.split('/')[1]?.replace('x-', '') || 'm4a';
   const form = new FormData();
   await appendFile(form, 'audio', uri, `voice.${ext}`, type);
-  form.append('language', opts.language ?? 'tr');
+  form.append('language', opts.language ?? getLang());
   if (opts.prompt) form.append('prompt', opts.prompt);
   return request<Transcript>('/api/v1/voice/transcribe', { method: 'POST', body: form }, opts.timeoutMs ?? 60_000);
 }

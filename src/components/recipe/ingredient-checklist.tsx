@@ -6,7 +6,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { capitalize, formatAmount, scaleIngredient, upperTr } from '@/lib/format';
+import { lower, stringsFor, upper, useLang, useStrings, type Lang } from '@/i18n';
+import { capitalize, formatAmount, scaleIngredient } from '@/lib/format';
 import { ingredientNames, useIngredientCheck } from '@/lib/kitchen';
 import type { Ingredient, IngredientGroup } from '@/lib/types';
 
@@ -16,6 +17,8 @@ interface Props {
   factor?: number;
   /** false shows a read-only list (no tick boxes). */
   checkable?: boolean;
+  /** The language the recipe is written in (`recipeLang(recipe)`): its amounts and names read in it. Without it, the app's language. */
+  lang?: Lang;
 }
 
 /**
@@ -24,8 +27,10 @@ interface Props {
  * down. Tapping a row ticks it off and fades it. Ingredients in the user's pantry get a quiet
  * "evde" after their name (also in cook mode, so it stays small).
  */
-export function IngredientChecklist({ groups, factor = 1, checkable = true }: Props) {
+export function IngredientChecklist({ groups, factor = 1, checkable = true, lang: recipeLanguage }: Props) {
   const { colors } = useTheme();
+  const appLang = useLang();
+  const lang = recipeLanguage ?? appLang;
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const grouped = groups.length > 1 || groups[0]?.source !== 'default';
   const pantry = useIngredientCheck(ingredientNames(groups)).data;
@@ -50,7 +55,7 @@ export function IngredientChecklist({ groups, factor = 1, checkable = true }: Pr
             {grouped && (
               <View style={styles.heading}>
                 <Text variant="overline" color="textTertiary" style={styles.flex}>
-                  {upperTr(g.name)}
+                  {upper(g.name, lang)}
                 </Text>
                 {checkable && done > 0 ? (
                   <Text variant="footnote" color="textTertiary">
@@ -69,6 +74,7 @@ export function IngredientChecklist({ groups, factor = 1, checkable = true }: Pr
                     first={i === 0}
                     checked={checked.has(key)}
                     atHome={atHome(ing.name)}
+                    lang={lang}
                     onPress={checkable ? () => toggle(key) : undefined}
                   />
                 );
@@ -87,14 +93,18 @@ interface RowProps {
   checked: boolean;
   /** In the user's pantry ("Dolabım"). */
   atHome?: boolean;
+  /** The language the recipe is written in. */
+  lang: Lang;
   onPress?: () => void;
 }
 
-function Row({ ingredient: ing, first, checked, atHome, onPress }: RowProps) {
+function Row({ ingredient: ing, first, checked, atHome, lang, onPress }: RowProps) {
   const { colors } = useTheme();
+  const t = useStrings().recipe.ingredient;
   const measured = ing.quantity != null;
-  const amount = formatAmount(ing);
-  const note = [ing.preparation, ing.notes, ing.optional ? 'isteğe bağlı' : null].filter(Boolean).join(', ');
+  const amount = formatAmount(ing, lang);
+  // "optional" joins the cook's own words, so it is said in the recipe's language.
+  const note = [ing.preparation, ing.notes, ing.optional ? stringsFor(lang).recipe.ingredient.optional : null].filter(Boolean).join(', ');
 
   return (
     <Pressable
@@ -102,7 +112,7 @@ function Row({ ingredient: ing, first, checked, atHome, onPress }: RowProps) {
       disabled={!onPress}
       accessibilityRole={onPress ? 'checkbox' : 'text'}
       accessibilityState={onPress ? { checked } : undefined}
-      accessibilityLabel={`${amount ? `${amount} ` : ''}${ing.name}${atHome ? ', evde' : ''}${note ? `, ${note}` : ''}`}
+      accessibilityLabel={`${amount ? `${amount} ` : ''}${ing.name}${atHome ? `, ${t.atHome}` : ''}${note ? `, ${note}` : ''}`}
       style={({ pressed }) => [
         styles.row,
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -121,11 +131,11 @@ function Row({ ingredient: ing, first, checked, atHome, onPress }: RowProps) {
       )}
       <View style={[styles.text, checked && styles.done]}>
         <Text variant="callout" weight="600" style={checked && styles.strike}>
-          {capitalize(ing.name)}
+          {capitalize(ing.name, lang)}
           {/* Inline, so rows do not grow when the pantry answer arrives. */}
           {atHome ? (
             <Text variant="footnote" weight="600" color="success">
-              {'  evde'}
+              {`  ${t.atHome}`}
             </Text>
           ) : null}
         </Text>
@@ -142,7 +152,7 @@ function Row({ ingredient: ing, first, checked, atHome, onPress }: RowProps) {
           color={measured ? 'text' : 'textTertiary'}
           align="right"
           style={[styles.amount, checked && styles.done]}>
-          {measured ? amount : amount.toLocaleLowerCase('tr-TR')}
+          {measured ? amount : lower(amount, lang)}
         </Text>
       ) : null}
     </Pressable>

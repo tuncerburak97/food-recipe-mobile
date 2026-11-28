@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { strings, useStrings } from '@/i18n';
 import type { PickedPhoto } from '@/lib/journal';
 
 /**
@@ -32,9 +33,10 @@ async function fromCamera(): Promise<PickedPhoto | null> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) {
     if (!perm.canAskAgain) {
-      Alert.alert('Kamera izni kapalı', 'Fotoğraf çekmek için Ayarlar’dan kameraya izin verebilirsin.', [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Ayarlar', onPress: () => void Linking.openSettings() },
+      const s = strings();
+      Alert.alert(s.journal.photo.cameraOff.title, s.journal.photo.cameraOff.message, [
+        { text: s.common.actions.cancel, style: 'cancel' },
+        { text: s.journal.photo.settings, onPress: () => void Linking.openSettings() },
       ]);
     }
     return null;
@@ -48,26 +50,28 @@ async function fromLibrary(): Promise<PickedPhoto | null> {
 
 /** Asks "camera or library" in one system sheet, then opens it. The web opens the file picker. */
 export function pickPhoto(onPicked: (photo: PickedPhoto) => void) {
+  const s = strings();
+  const t = s.journal.photo;
   const run = (open: () => Promise<PickedPhoto | null>) =>
     open()
       .then((p) => p && onPicked(p))
-      .catch(() => Alert.alert('Fotoğraf açılamadı', 'Tekrar dener misin?'));
+      .catch(() => Alert.alert(t.openFailed.title, t.openFailed.message));
   if (Platform.OS === 'web') {
     void run(fromLibrary);
   } else if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions({ options: ['Fotoğraf çek', 'Galeriden seç', 'Vazgeç'], cancelButtonIndex: 2 }, (i) => {
+    ActionSheetIOS.showActionSheetWithOptions({ options: [t.take, t.choose, s.common.actions.cancel], cancelButtonIndex: 2 }, (i) => {
       if (i === 0) void run(fromCamera);
       if (i === 1) void run(fromLibrary);
     });
   } else {
     // Android shows three buttons as neutral (left), negative, positive.
     Alert.alert(
-      'Fotoğraf ekle',
+      t.add,
       undefined,
       [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Galeriden seç', onPress: () => void run(fromLibrary) },
-        { text: 'Fotoğraf çek', onPress: () => void run(fromCamera) },
+        { text: s.common.actions.cancel, style: 'cancel' },
+        { text: t.choose, onPress: () => void run(fromLibrary) },
+        { text: t.take, onPress: () => void run(fromCamera) },
       ],
       { cancelable: true },
     );
@@ -90,14 +94,15 @@ export function PhotoTile({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const t = useStrings().journal.photo;
   return (
     <View style={{ width: size, height: size }}>
       <Pressable
         onPress={() => pickPhoto(onChange)}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={photo ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}
-        accessibilityHint="Kamerayla çek ya da galeriden seç"
+        accessibilityLabel={photo ? t.change : t.add}
+        accessibilityHint={t.hint}
         style={({ pressed }) => [
           styles.tile,
           { backgroundColor: colors.surfaceMuted, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
@@ -108,7 +113,7 @@ export function PhotoTile({
           <>
             <Icon name="camera-outline" size={24} color={colors.text} />
             <Text variant="footnote" weight="600" color="textSecondary">
-              Fotoğraf
+              {t.label}
             </Text>
           </>
         )}
@@ -118,7 +123,7 @@ export function PhotoTile({
           onPress={() => onChange(undefined)}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Fotoğrafı kaldır"
+          accessibilityLabel={t.remove}
           style={({ pressed }) => [styles.remove, { opacity: pressed ? 0.7 : 1 }]}>
           <Icon name="close" size={16} color="#FFFFFF" />
         </Pressable>

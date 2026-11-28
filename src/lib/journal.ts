@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
+import { strings } from '@/i18n';
 import { API_BASE_URL, ApiError, authHeaders, describeError, request } from '@/lib/api';
 import { appendFile } from '@/lib/transcribe';
 import type { Category } from '@/lib/types';
@@ -12,12 +13,13 @@ import { useSession } from '@/store/session';
 
 export type CookRating = 'loved' | 'ok' | 'bad';
 
-/** The three verdicts of the finished page, in order. */
-export const RATINGS: { value: CookRating; label: string }[] = [
-  { value: 'loved', label: 'Çok beğendik' },
-  { value: 'ok', label: 'Fena değil' },
-  { value: 'bad', label: 'Olmadı' },
-];
+/** The three verdicts of the finished page, in order. The labels are read in the app's language each time. */
+export const RATINGS: { value: CookRating; label: string }[] = (['loved', 'ok', 'bad'] as const).map((value) => ({
+  value,
+  get label() {
+    return strings().journal.rating[value];
+  },
+}));
 
 export function ratingLabel(r?: CookRating): string | undefined {
   return RATINGS.find((x) => x.value === r)?.label;
@@ -103,22 +105,23 @@ function toLog(l: ApiCookLog): CookLog {
   };
 }
 
-/** One short Turkish line for a failed journal request. */
+/** One short line, in the app's language, for a failed journal request. */
 export function journalErrorText(err: unknown): string {
   const code = err instanceof ApiError ? err.code : '';
+  const e = strings().journal.errors;
   switch (code) {
     case 'PHOTO_TOO_LARGE':
-      return 'Fotoğraf çok büyük. Başka bir fotoğraf dener misin?';
+      return e.photoTooLarge;
     case 'UNSUPPORTED_PHOTO':
-      return 'Bu fotoğraf açılamadı. Başka bir fotoğraf dener misin?';
+      return e.unsupportedPhoto;
     case 'NETWORK_ERROR':
     case 'TIMEOUT':
-      return `${describeError(err).title}. Bağlantını kontrol edip tekrar dene.`;
+      return e.network(describeError(err).title);
     case 'RECIPE_NOT_FOUND':
     case 'COOK_LOG_NOT_FOUND':
-      return 'Bu kayıt artık yok.';
+      return e.gone;
     default:
-      return 'Kaydedilemedi. Tekrar dener misin?';
+      return e.generic;
   }
 }
 
@@ -233,34 +236,49 @@ export function useDeleteCookLog() {
   });
 }
 
-// ---- dates, in Turkish ----
+// ---- dates, in the app's language ----
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const DAY = 86_400_000;
 
 function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+/** 0 = today, 1 = yesterday, and so on. */
+function daysAgo(d: Date, now: Date): number {
+  return Math.round((startOfDay(now) - startOfDay(d)) / DAY);
+}
+
+/** "12 Ekim", or "12 Ekim 2025" in another year ("October 12", "October 12, 2025"). */
+function dateLabel(d: Date, now: Date): string {
+  const t = strings().journal.dates;
+  const month = t.months[d.getMonth()];
+  return d.getFullYear() === now.getFullYear() ? t.dayMonth(d.getDate(), month) : t.dayMonthYear(d.getDate(), month, d.getFullYear());
+}
+
 /** "Bugün", "Dün", "12 Ekim", or "12 Ekim 2025" in another year. */
 export function dayLabel(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY);
-  if (days === 0) return 'Bugün';
-  if (days === 1) return 'Dün';
-  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return d.getFullYear() === now.getFullYear() ? date : `${date} ${d.getFullYear()}`;
+  const t = strings().journal.dates;
+  const days = daysAgo(d, now);
+  if (days === 0) return t.today;
+  if (days === 1) return t.yesterday;
+  return dateLabel(d, now);
 }
 
 /** The month a cook belongs to in the timeline: "Kasım", or "Kasım 2025" in another year. */
 export function monthLabel(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  return d.getFullYear() === now.getFullYear() ? MONTHS[d.getMonth()] : `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  const t = strings().journal.dates;
+  const month = t.months[d.getMonth()];
+  return d.getFullYear() === now.getFullYear() ? month : t.monthYear(month, d.getFullYear());
 }
 
 /** "3 kez pişirdin · son 12 Ekim", or "1 kez pişirdin · dün". */
 export function cookedLine(count: number, lastIso: string, now = new Date()): string {
-  const day = dayLabel(lastIso, now);
-  const when = day === 'Bugün' ? 'bugün' : day === 'Dün' ? 'dün' : day;
-  return count === 1 ? `1 kez pişirdin · ${when}` : `${count} kez pişirdin · son ${when}`;
+  const d = new Date(lastIso);
+  const j = strings().journal;
+  const days = daysAgo(d, now);
+  const when = days === 0 ? j.dates.todayInline : days === 1 ? j.dates.yesterdayInline : dateLabel(d, now);
+  return j.cooked(count, when, days === 0 || days === 1);
 }

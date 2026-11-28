@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { limitPlacement, openPaywall, openSignIn, placementText, useAppConfig, type LimitDetails } from '@/lib/access';
 
 /**
@@ -15,11 +16,12 @@ import { limitPlacement, openPaywall, openSignIn, placementText, useAppConfig, t
  */
 export function RecipeLock({ details }: { details: LimitDetails | null }) {
   const { colors } = useTheme();
+  const t = useStrings().recipe.lock;
   const { billing } = useAppConfig();
   const total = details?.period === 'total';
   const known = placementText(billing.paywall, limitPlacement('recipe_view', details?.period));
   // A server that sent no wording for this limit: say it in the app's own words.
-  const text = billing.paywall.placements.recipe_view ? known : { title: 'Bugünlük tarif hakkın doldu', subtitle: 'Yarın yeniden açılır.' };
+  const text = billing.paywall.placements.recipe_view ? known : { title: t.fallbackTitle, subtitle: t.fallbackSubtitle };
   const more = details?.sign_in_limit;
   const canSignIn = details?.tier === 'guest' && more != null && (more < 0 || more > details.limit);
 
@@ -36,14 +38,14 @@ export function RecipeLock({ details }: { details: LimitDetails | null }) {
       </Text>
       {details ? (
         <Text variant="footnote" color="textTertiary" align="center">
-          {total ? `Ücretsiz ${details.limit} tarifin hepsini açtın` : `Bugün ${details.limit} tarif açtın · Gece yarısı yenilenir`}
+          {total ? t.openedAll(details.limit) : t.openedToday(details.limit)}
         </Text>
       ) : null}
       <View style={styles.actions}>
-        <Button title="Premium’a geç" trailingIcon="arrow-forward" onPress={() => openPaywall('recipe_view', details)} />
+        <Button title={t.goPremium} trailingIcon="arrow-forward" onPress={() => openPaywall('recipe_view', details)} />
         {canSignIn ? (
           <Button
-            title={more! < 0 ? 'Giriş yap, sınırsız aç' : `Giriş yap, günde ${more} tarif aç`}
+            title={more! < 0 ? t.signInUnlimited : t.signInMore(more!)}
             variant="secondary"
             onPress={() => openSignIn('limit')}
           />

@@ -8,6 +8,7 @@ import { SheetLayout } from '@/components/ui/layout';
 import { SearchField } from '@/components/ui/search-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useDebounced } from '@/hooks/use-debounced';
+import { useStrings } from '@/i18n';
 import { useSearchTracking } from '@/lib/analytics';
 import { useMe } from '@/lib/queries';
 
@@ -18,6 +19,8 @@ type Tab = 'ai' | 'saved';
  * prepared from what the user had ("Hazırladıklarım").
  */
 export default function MyRecipesScreen() {
+  const s = useStrings();
+  const t = s.browse.myRecipes;
   const me = useMe().data;
   const [tab, setTab] = useState<Tab>('saved');
   const [query, setQuery] = useState('');
@@ -27,39 +30,39 @@ export default function MyRecipesScreen() {
   const empty = q
     ? {
         icon: 'search' as const,
-        title: 'Tarif bulunamadı',
-        message: tab === 'ai' ? 'Hazırladıklarında bu kelime geçmiyor. Başka bir kelime dene.' : 'Kaydettiklerinde bu kelime geçmiyor. Başka bir kelime dene.',
-        action: <Button title="Aramayı temizle" variant="secondary" onPress={() => setQuery('')} />,
+        title: s.browse.noRecipeFound,
+        message: tab === 'ai' ? t.noMatchMade : t.noMatchSaved,
+        action: <Button title={s.browse.ui.clearSearch} variant="secondary" onPress={() => setQuery('')} />,
       }
     : tab === 'ai'
       ? {
           icon: 'basket-outline' as const,
-          title: 'Henüz hazırladığın tarif yok',
-          message: 'Elindeki malzemeleri yaz, sana uygun bir tarif hazırlayalım.',
-          action: <Button title="Elimde ne var?" onPress={() => router.push('/chef')} />,
+          title: t.emptyMadeTitle,
+          message: t.emptyMadeMessage,
+          action: <Button title={s.browse.whatIHave} onPress={() => router.push('/chef')} />,
         }
       : {
           icon: 'bookmark-outline' as const,
-          title: 'Kaydettiğin tarif yok',
-          message: 'Instagram’da ya da YouTube’da beğendiğin bir yemek videosunu ekle, tarifi burada dursun.',
-          action: <Button title="Videodan tarif ekle" onPress={() => router.push('/add')} />,
+          title: t.emptySavedTitle,
+          message: t.emptySavedMessage,
+          action: <Button title={s.browse.addFromVideo} onPress={() => router.push('/add')} />,
         };
 
   return (
     <SheetLayout
       header={
-        <PageHeader title="Tariflerim" subtitle={me?.recipeCount ? `Toplam ${me.recipeCount} tarif` : 'Kaydettiklerin ve hazırladıkların'}>
+        <PageHeader title={t.title} subtitle={me?.recipeCount ? t.subtitleCount(me.recipeCount) : t.subtitle}>
           <SegmentedControl
-            label="Tariflerim bölümü"
+            label={t.sectionLabel}
             tone="raised"
             segments={[
-              { value: 'saved' as Tab, label: 'Kaydettiklerim' },
-              { value: 'ai' as Tab, label: 'Hazırladıklarım' },
+              { value: 'saved' as Tab, label: t.saved },
+              { value: 'ai' as Tab, label: t.made },
             ]}
             value={tab}
             onChange={setTab}
           />
-          <SearchField value={query} onChangeText={setQuery} placeholder={tab === 'ai' ? 'Hazırladıklarımda ara' : 'Kaydettiklerimde ara'} tone="raised" />
+          <SearchField value={query} onChangeText={setQuery} placeholder={tab === 'ai' ? t.searchMade : t.searchSaved} tone="raised" />
         </PageHeader>
       }>
       <RecipeFeed key={tab} params={{ scope: 'mine', origin: tab, q: q || undefined }} empty={empty} placement="tab" />

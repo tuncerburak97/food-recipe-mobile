@@ -8,6 +8,7 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 import type { Reel } from '@/lib/types';
 
@@ -22,6 +23,7 @@ function isLong(text: string): boolean {
 /** The video that was found: playable, with who posted it and its description. */
 export function ReelPreview({ reel }: { reel: Reel }) {
   const { colors } = useTheme();
+  const t = useStrings().add.reel;
   const [expanded, setExpanded] = useState(false);
   const name = reel.owner.full_name || `@${reel.owner.username}`;
   const caption = reel.caption.text.trim();
@@ -31,7 +33,7 @@ export function ReelPreview({ reel }: { reel: Reel }) {
     <View style={styles.wrap}>
       <VideoHero shortcode={reel.shortcode} imageUrl={reel.video?.thumbnail_url} instagramUrl={reel.url} style={styles.video} />
 
-      <View style={styles.owner} accessible accessibilityLabel={`Paylaşan: ${name}${reel.owner.is_verified ? ', onaylı hesap' : ''}, @${reel.owner.username}`}>
+      <View style={styles.owner} accessible accessibilityLabel={t.ownerLabel(name, reel.owner.username, !!reel.owner.is_verified)}>
         <Avatar name={reel.owner.full_name || reel.owner.username} uri={reel.owner.profile_pic_url} size={44} />
         <View style={styles.flex}>
           <View style={styles.nameRow}>
@@ -52,13 +54,13 @@ export function ReelPreview({ reel }: { reel: Reel }) {
           disabled={!foldable}
           accessibilityRole={foldable ? 'button' : undefined}
           accessibilityState={foldable ? { expanded } : undefined}
-          accessibilityHint={foldable ? (expanded ? 'Açıklamayı kısaltır' : 'Açıklamanın tamamını gösterir') : undefined}
+          accessibilityHint={foldable ? (expanded ? t.collapseHint : t.expandHint) : undefined}
           style={({ pressed }) => [
             styles.caption,
             { backgroundColor: pressed && foldable ? colors.surfaceMuted : colors.surface, borderColor: colors.border },
           ]}>
           <Text variant="overline" color="textTertiary">
-            {upperTr('Video açıklaması')}
+            {upperTr(t.caption)}
           </Text>
           <Text variant="callout" numberOfLines={expanded || !foldable ? undefined : CAPTION_LINES}>
             {caption}
@@ -66,7 +68,7 @@ export function ReelPreview({ reel }: { reel: Reel }) {
           {foldable ? (
             <View style={styles.toggle}>
               <Text variant="subhead" weight="700" color="accentText">
-                {expanded ? 'Daha az göster' : 'Devamını göster'}
+                {expanded ? t.showLess : t.showMore}
               </Text>
               <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.accentText} />
             </View>
@@ -80,14 +82,15 @@ export function ReelPreview({ reel }: { reel: Reel }) {
 /** Placeholder in the shape of the preview while the video is being found. */
 export function ReelPreviewLoading() {
   const { colors } = useTheme();
+  const t = useStrings().add.reel;
   return (
     <View style={styles.wrap}>
-      <View style={[styles.loadingVideo, { backgroundColor: colors.surfaceMuted }]} accessible accessibilityRole="progressbar" accessibilityLabel="Video getiriliyor">
+      <View style={[styles.loadingVideo, { backgroundColor: colors.surfaceMuted }]} accessible accessibilityRole="progressbar" accessibilityLabel={t.fetching}>
         <View style={[styles.loadingWell, { backgroundColor: colors.surface }]}>
           <ActivityIndicator color={colors.text} />
         </View>
         <Text variant="callout" color="textSecondary">
-          Video getiriliyor…
+          {t.fetchingLine}
         </Text>
       </View>
       <SkeletonPulse style={styles.owner}>

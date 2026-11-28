@@ -3,6 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { strings, useLang, useStrings } from '@/i18n';
 import { API_BASE_URL, request } from '@/lib/api';
 import { capitalize, formatAmount, searchKey } from '@/lib/format';
 import type { ApiEntry, Ingredient, IngredientGroup, RecipeEntry, Unit } from '@/lib/types';
@@ -179,6 +180,9 @@ export const kitchenApi = {
 
 // ---- queries ----
 
+// The two lists come with the server's aisle titles ("Manav"), in the language the app asked in:
+// their queries add the language to these keys (see useListKey), so each language has its own copy.
+// Invalidating with the short key reaches every copy.
 const KEYS = {
   pantry: ['kitchen', 'pantry'] as const,
   shopping: ['kitchen', 'shopping'] as const,
@@ -198,8 +202,13 @@ function useReady() {
   return useSession().status === 'ready';
 }
 
+/** The query key of a list in the app's language. */
+function useListKey(key: readonly string[]): readonly string[] {
+  return [...key, useLang()];
+}
+
 export function usePantry() {
-  return useQuery({ queryKey: KEYS.pantry, queryFn: kitchenApi.pantry, enabled: useReady() });
+  return useQuery({ queryKey: useListKey(KEYS.pantry), queryFn: kitchenApi.pantry, enabled: useReady() });
 }
 
 export function pantryItems(list: PantryList | undefined): PantryItem[] {
@@ -217,24 +226,29 @@ function useListMutation<V, L>(
   options: { apply?: (list: L, v: V) => L; after?: (client: QueryClient) => void } = {},
 ) {
   const client = useQueryClient();
+  // The list on screen: the one in the app's language. The mutation itself has no language.
+  const listKey = useListKey(key);
   return useMutation({
     mutationKey: key,
     mutationFn,
     onMutate: async (v: V) => {
       if (!options.apply) return { before: undefined };
-      await client.cancelQueries({ queryKey: key });
-      const before = client.getQueryData<L>(key);
-      if (before) client.setQueryData(key, options.apply(before, v));
+      await client.cancelQueries({ queryKey: listKey });
+      const before = client.getQueryData<L>(listKey);
+      if (before) client.setQueryData(listKey, options.apply(before, v));
       return { before };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.before) client.setQueryData(key, ctx.before);
+      if (ctx?.before) client.setQueryData(listKey, ctx.before);
     },
     onSettled: (list) => {
       // This mutation still counts as running here.
       if (client.isMutating({ mutationKey: key }) <= 1) {
-        if (list) client.setQueryData(key, list);
+        if (list) client.setQueryData(listKey, list);
         else client.invalidateQueries({ queryKey: key });
+        // A copy in the other language is out of date now: it is fetched again when it is needed.
+        const lang = listKey[key.length];
+        client.removeQueries({ queryKey: key, predicate: (q) => q.queryKey[key.length] !== lang });
       }
       options.after?.(client);
     },
@@ -263,7 +277,7 @@ export function useRemovePantry() {
 }
 
 export function useShopping() {
-  return useQuery({ queryKey: KEYS.shopping, queryFn: kitchenApi.shopping, enabled: useReady() });
+  return useQuery({ queryKey: useListKey(KEYS.shopping), queryFn: kitchenApi.shopping, enabled: useReady() });
 }
 
 export function shoppingItems(list: ShoppingList | undefined): ShoppingItem[] {
@@ -312,10 +326,11 @@ export function useKitchenMatches() {
 
 /** The badge of a recipe card: null when the user has no pantry or more than two are missing. */
 export function useKitchenBadge(entryId: string): { label: string; tone: 'success' | 'neutral' } | null {
+  const t = useStrings().kitchen.badge;
   const data = useKitchenMatches().data;
   const match = data && data.pantryCount > 0 ? data.byEntry[entryId] : undefined;
   if (!match) return null;
-  return match.missing.length === 0 ? { label: 'Hepsi evde', tone: 'success' } : { label: `${match.missing.length} eksik`, tone: 'neutral' };
+  return match.missing.length === 0 ? { label: t.allHome, tone: 'success' } : { label: t.missing(match.missing.length), tone: 'neutral' };
 }
 
 /** "Bu akşam yapabileceklerin": recipes with at most one missing ingredient. */
@@ -373,7 +388,7 @@ export function shoppingAmount(item: Pick<ShoppingItem, 'quantity' | 'unit'>): s
 /** The list as plain text for WhatsApp: what is still to buy, by aisle. */
 export function shoppingText(list: ShoppingList): string {
   const open = list.groups.some((g) => g.items.some((i) => !i.checked));
-  const lines = ['Alışveriş listesi'];
+  const lines = [strings().kitchen.shopping.title];
   for (const g of list.groups) {
     const items = g.items.filter((i) => !open || !i.checked);
     if (!items.length) continue;

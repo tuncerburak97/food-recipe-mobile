@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 
+import { strings } from '@/i18n';
 import type { CookTimer } from '@/store/timers';
 import type { CookTimerProps } from '@/widgets/cook-timer-activity';
 
@@ -45,19 +46,23 @@ function propsFor(timers: CookTimer[]): { props: CookTimerProps; entryId: string
   const paused = timers.filter((t) => t.status === 'paused');
   const done = timers.find((t) => t.status === 'done' && !t.acknowledged);
   const others = running.length + paused.length - 1;
-  const withOthers = (recipe: string) => [recipe, others > 0 ? `+${others} zamanlayıcı daha` : null].filter(Boolean).join(' · ');
+  const texts = strings().cook.timer;
+  const withOthers = (recipe: string) => [recipe, others > 0 ? texts.moreTimers(others) : null].filter(Boolean).join(' · ');
+  // The widget cannot read the app's dictionary: its two fixed texts travel with the props, in the
+  // language the app is in when the activity is started or updated.
+  const labels = { doneLabel: texts.timesUp, pausedLabel: texts.paused };
 
   if (running[0]) {
     const t = running[0];
-    return { entryId: t.entryId, props: { title: t.label, subtitle: withOthers(t.recipeTitle), startedAt: t.endsAt! - t.durationMs, endsAt: t.endsAt! } };
+    return { entryId: t.entryId, props: { ...labels, title: t.label, subtitle: withOthers(t.recipeTitle), startedAt: t.endsAt! - t.durationMs, endsAt: t.endsAt! } };
   }
   if (paused[0]) {
     const t = paused[0];
     const endsAt = now + (t.remainingMs ?? 0);
-    return { entryId: t.entryId, props: { title: t.label, subtitle: withOthers(t.recipeTitle), startedAt: endsAt - t.durationMs, endsAt, pausedAt: now } };
+    return { entryId: t.entryId, props: { ...labels, title: t.label, subtitle: withOthers(t.recipeTitle), startedAt: endsAt - t.durationMs, endsAt, pausedAt: now } };
   }
   if (done) {
-    return { entryId: done.entryId, props: { title: done.label, subtitle: done.recipeTitle, startedAt: now - done.durationMs, endsAt: now, done: true } };
+    return { entryId: done.entryId, props: { ...labels, title: done.label, subtitle: done.recipeTitle, startedAt: now - done.durationMs, endsAt: now, done: true } };
   }
   return null;
 }

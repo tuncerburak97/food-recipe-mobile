@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { stepHints, videoClock } from '@/lib/format';
 import { stepClip } from '@/lib/step-clip';
 import type { Recipe } from '@/lib/types';
@@ -14,6 +15,7 @@ import type { Recipe } from '@/lib/types';
  */
 export function StepList({ recipe }: { recipe: Recipe }) {
   const { colors } = useTheme();
+  const t = useStrings().recipe.steps;
   const last = recipe.steps.length - 1;
 
   return (
@@ -21,10 +23,10 @@ export function StepList({ recipe }: { recipe: Recipe }) {
       {recipe.steps.map((s, i) => {
         const clip = stepClip(s);
         const hints = stepHints(recipe, s);
-        const moment = clip ? `Videoda ${videoClock(clip.start)}` : null;
+        const moment = clip ? t.inVideo(videoClock(clip.start)) : null;
         const spoken = [...hints, ...(moment ? [moment] : [])];
         return (
-          <View key={s.order} style={styles.step} accessible accessibilityLabel={`Adım ${s.order}. ${s.text}${spoken.length ? `. ${spoken.join(', ')}` : ''}`}>
+          <View key={s.order} style={styles.step} accessible accessibilityLabel={`${t.step(s.order)}. ${s.text}${spoken.length ? `. ${spoken.join(', ')}` : ''}`}>
             <View style={styles.rail}>
               <View style={[styles.num, { backgroundColor: colors.accentSoft }]}>
                 <Text variant="subhead" weight="800" color="accentText">

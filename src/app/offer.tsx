@@ -12,7 +12,8 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { fillText, openSignIn, placementText, syncUntilPremium, usePremium } from '@/lib/access';
+import { useLang, useStrings } from '@/i18n';
+import { fillText, openSignIn, placementText, setAccess, syncUntilPremium, usePremium } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { upperTr } from '@/lib/format';
 import { buy, ensurePurchases, loadStorePlans, purchasesBlocked } from '@/lib/purchases';
@@ -32,6 +33,9 @@ export default function OfferScreen() {
   const placement = params.placement === 'moment' ? 'moment' : 'offer';
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.paywall;
+  const lang = useLang();
   const client = useQueryClient();
   const { config, access, premium } = usePremium();
   const me = useMe().data;
@@ -44,7 +48,8 @@ export default function OfferScreen() {
   const billingId = access?.billing_id ?? '';
 
   const plans = useQuery({
-    queryKey: ['store-plans', billing.offering, billingId],
+    // With the language: a plan carries the server's name, period and note for it.
+    queryKey: ['store-plans', billing.offering, billingId, lang],
     queryFn: async () => {
       if (!(await ensurePurchases(config, billingId))) throw new Error('unavailable');
       return loadStorePlans(config);
@@ -107,15 +112,15 @@ export default function OfferScreen() {
         return;
       }
       const acc = await syncUntilPremium();
-      if (acc) client.setQueryData(['access'], acc);
+      if (acc) setAccess(client, acc);
       client.invalidateQueries({ queryKey: ['me'] });
       client.invalidateQueries({ queryKey: ['recipe'] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       track('purchase_completed', { plan: plan.plan.id, placement, trial: plan.trialDays > 0 });
       showToast(
         outcome === 'pending'
-          ? { title: 'Satın alman onay bekliyor', message: 'Onaylandığında Premium kendiliğinden açılır.' }
-          : { title: 'Premium açıldı', message: 'Artık sınır yok. Afiyet olsun.' },
+          ? { title: t.purchase.pendingTitle, message: t.purchase.pendingMessage }
+          : { title: t.purchase.doneTitle, message: t.purchase.doneMessage },
       );
       left.current = true;
       close();
@@ -123,7 +128,7 @@ export default function OfferScreen() {
       if (me?.guest) setTimeout(() => openSignIn('purchase'), 600);
     } catch (e) {
       track('purchase_failed', { plan: plan.plan.id, placement });
-      Alert.alert('Satın alma tamamlanamadı', e instanceof Error ? e.message : 'Tekrar dener misin?');
+      Alert.alert(t.purchase.failedTitle, e instanceof Error ? e.message : t.purchase.tryAgain);
     } finally {
       setBusy(false);
     }
@@ -144,7 +149,7 @@ export default function OfferScreen() {
         <View style={[styles.well, { backgroundColor: colors.accentSoft }]}>
           <Icon name={(head.icon || 'sparkles-outline') as IconName} size={22} color={colors.accentText} />
         </View>
-        <IconButton icon="close" label="Kapat" tone="muted" onPress={later} />
+        <IconButton icon="close" label={s.common.actions.close} tone="muted" onPress={later} />
       </View>
 
       <View style={styles.head}>
@@ -206,8 +211,8 @@ export default function OfferScreen() {
       </View>
       {billing.legal.terms_url || billing.legal.privacy_url ? (
         <View style={styles.legal}>
-          {billing.legal.terms_url ? <Link small label="Kullanım koşulları" onPress={() => Linking.openURL(billing.legal.terms_url)} /> : null}
-          {billing.legal.privacy_url ? <Link small label="Gizlilik" onPress={() => Linking.openURL(billing.legal.privacy_url)} /> : null}
+          {billing.legal.terms_url ? <Link small label={t.links.terms} onPress={() => Linking.openURL(billing.legal.terms_url)} /> : null}
+          {billing.legal.privacy_url ? <Link small label={t.links.privacy} onPress={() => Linking.openURL(billing.legal.privacy_url)} /> : null}
         </View>
       ) : null}
     </View>

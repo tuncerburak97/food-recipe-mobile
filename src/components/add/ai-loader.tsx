@@ -5,17 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { ProgressBar } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
-
-const MESSAGES = [
-  'Videonun açıklaması okunuyor…',
-  'Malzemeler ayıklanıyor…',
-  'Ölçüler düzenleniyor…',
-  'Adımlar sıraya diziliyor…',
-  'Pişirme süresi hesaplanıyor…',
-];
-
-/** Shown second when the video's speech is read too. */
-const LISTENING = 'Videoda anlatılanlar dinleniyor…';
+import { useStrings } from '@/i18n';
 
 interface Props {
   title?: string;
@@ -33,10 +23,16 @@ interface Props {
  * Shown while the AI works (recipe agent: usually 10-20 s). Calm on purpose: a spinner in a well,
  * one status line at a time, a bar that slowly fills (it never claims to be done) and the seconds.
  */
-export function AiLoader({ title = 'Tarifin hazırlanıyor', messages = MESSAGES, hint, listening = false }: Props) {
+export function AiLoader({ title: givenTitle, messages: givenMessages, hint, listening = false }: Props) {
   const { colors } = useTheme();
-  const lines = useMemo(() => (listening ? [...messages.slice(0, 1), LISTENING, ...messages.slice(1)] : messages), [listening, messages]);
-  const timeHint = hint ?? (listening ? 'Genelde 15-30 saniye sürer' : 'Genelde 10-20 saniye sürer');
+  const s = useStrings();
+  const t = s.add.loader;
+  const title = givenTitle ?? t.title;
+  const messages = givenMessages ?? t.messages;
+  // The line about listening is shown second, when the video's speech is read too.
+  const listeningLine = t.listening;
+  const lines = useMemo(() => (listening ? [...messages.slice(0, 1), listeningLine, ...messages.slice(1)] : messages), [listening, messages, listeningLine]);
+  const timeHint = hint ?? (listening ? t.hintListening : t.hint);
   const [index, setIndex] = useState(0);
   const [seconds, setSeconds] = useState(0);
 
@@ -74,7 +70,7 @@ export function AiLoader({ title = 'Tarifin hazırlanıyor', messages = MESSAGES
       <ProgressBar value={progress} label={title} style={styles.bar} />
 
       <Text variant="footnote" color="textTertiary" align="center" style={styles.clock}>
-        {seconds} sn · {timeHint}
+        {s.common.format.seconds(String(seconds))} · {timeHint}
       </Text>
     </View>
   );

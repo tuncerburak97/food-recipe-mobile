@@ -8,6 +8,7 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { recipeLang, useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { capitalize, scaleIngredient } from '@/lib/format';
 import { ingredientNames, shoppingItems, useAddShopping, useIngredientCheck, useShopping, type ShoppingAdd } from '@/lib/kitchen';
@@ -29,6 +30,8 @@ function toShoppingItem(ing: Ingredient, factor: number, entryId: number): Shopp
  */
 export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: number }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.recipe.kitchen;
   const groups = entry.recipe.ingredient_groups;
   const names = ingredientNames(groups);
   const check = useIngredientCheck(names);
@@ -41,9 +44,9 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
       return (
         <View style={[styles.card, { borderColor: colors.border }]}>
           <Text variant="subhead" color="textSecondary" style={styles.flex}>
-            Dolabın kontrol edilemedi
+            {t.checkFailed}
           </Text>
-          <Button title="Tekrar dene" variant="ghost" size="sm" onPress={() => void check.refetch()} />
+          <Button title={s.common.actions.retry} variant="ghost" size="sm" onPress={() => void check.refetch()} />
         </View>
       );
     }
@@ -80,8 +83,8 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           showToast({
-            title: missingKeys.size === 1 ? `${capitalize(missingNames[0])} listene eklendi` : `${missingKeys.size} malzeme listene eklendi`,
-            action: { label: 'Listeyi aç', onPress: () => router.push('/shopping') },
+            title: missingKeys.size === 1 ? t.addedOne(capitalize(missingNames[0], recipeLang(entry.recipe))) : t.addedMany(missingKeys.size),
+            action: { label: t.openList, onPress: () => router.push('/shopping') },
           });
         },
         onError: (e) => showToast({ title: describeError(e).title, message: describeError(e).message }),
@@ -94,18 +97,18 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
     return (
       <View style={[styles.card, styles.column, { borderColor: colors.border }]}>
         <View style={styles.texts}>
-          <Text variant="headline">Evde neler var?</Text>
+          <Text variant="headline">{t.whatsHome}</Text>
           <Text variant="subhead" color="textSecondary">
-            Dolabına bir kez ekle, her tarifte neyin eksik olduğunu gösterelim.
+            {t.whatsHomeHint}
           </Text>
         </View>
         <View style={styles.actions}>
-          <Button title="Dolabımı doldur" variant="secondary" size="md" onPress={() => router.push('/pantry')} />
+          <Button title={t.fillPantry} variant="secondary" size="md" onPress={() => router.push('/pantry')} />
           {missingKeys.size > 0 ? (
             onList ? (
-              <Button title="Listeyi aç" variant="ghost" size="md" onPress={openList} />
+              <Button title={t.openList} variant="ghost" size="md" onPress={openList} />
             ) : (
-              <Button title="Hepsini listeye ekle" variant="ghost" size="md" loading={add.isPending} onPress={addMissing} />
+              <Button title={t.addAll} variant="ghost" size="md" loading={add.isPending} onPress={addMissing} />
             )
           ) : null}
         </View>
@@ -120,9 +123,9 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
           <Icon name="checkmark" size={18} color={colors.success} />
         </View>
         <View style={[styles.texts, styles.flex]}>
-          <Text variant="headline">Hepsi dolabında</Text>
+          <Text variant="headline">{t.allHome}</Text>
           <Text variant="subhead" color="textSecondary">
-            Bu tarif için eksik malzemen yok.
+            {t.allHomeHint}
           </Text>
         </View>
       </View>
@@ -132,7 +135,7 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
   return (
     <View style={[styles.card, styles.column, { borderColor: colors.border }]}>
       <View style={styles.texts}>
-        <Text variant="headline">{missingKeys.size} malzeme eksik</Text>
+        <Text variant="headline">{t.missing(missingKeys.size)}</Text>
         <Text variant="subhead" color="textSecondary">
           {missingNames.join(', ')}
         </Text>
@@ -141,12 +144,12 @@ export function KitchenBar({ entry, factor }: { entry: RecipeEntry; factor: numb
         <View style={styles.listed}>
           <Icon name="checkmark-circle" size={16} color={colors.success} />
           <Text variant="subhead" color="textSecondary" style={styles.flex}>
-            Eksikler alışveriş listende
+            {t.onList}
           </Text>
-          <Button title="Listeyi aç" variant="outline" size="sm" onPress={openList} />
+          <Button title={t.openList} variant="outline" size="sm" onPress={openList} />
         </View>
       ) : (
-        <Button title="Eksikleri listeye ekle" icon="cart-outline" variant="secondary" size="md" loading={add.isPending} onPress={addMissing} />
+        <Button title={t.addMissing} icon="cart-outline" variant="secondary" size="md" loading={add.isPending} onPress={addMissing} />
       )}
     </View>
   );

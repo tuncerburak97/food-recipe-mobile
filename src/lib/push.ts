@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { openOffer, openPaywall, type Access } from '@/lib/access';
+import { accessKey, openOffer, openPaywall, type Access } from '@/lib/access';
 import { notifications, prepareAlarms } from '@/lib/alarm';
 import { track } from '@/lib/analytics';
 import { api } from '@/lib/api';
@@ -48,7 +48,7 @@ function openFromNotification(data: JobData | undefined) {
   if (data?.type === 'reminder') {
     track('notification_opened', { step: data.step ?? '', open: data.open ?? '' });
     // Not for somebody who already has Premium; when that is not known yet, the sheet finds out.
-    const premium = queryClient.getQueryData<Access>(['access'])?.premium;
+    const premium = queryClient.getQueryData<Access>(accessKey())?.premium;
     if (premium || (data.open !== 'offer' && data.open !== 'paywall')) return;
     // After the app's first screen is up (a tap that started the app).
     setTimeout(() => (data.open === 'offer' ? openOffer('offer') : openPaywall('home')), 700);

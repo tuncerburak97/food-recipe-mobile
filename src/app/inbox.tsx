@@ -12,6 +12,7 @@ import { SheetLayout } from '@/components/ui/layout';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings, type Strings } from '@/i18n';
 import { sourceName } from '@/lib/instagram';
 import { describeError } from '@/lib/api';
 import { relativeTime } from '@/lib/format';
@@ -28,14 +29,14 @@ function jobTime(job: GenerationJob): string {
 }
 
 /** Groups the jobs (newest first) into "Bugün", "Dün" and "Daha önce", keeping their order. */
-function byDay(items: GenerationJob[]): Section[] {
+function byDay(items: GenerationJob[], t: Strings['browse']['inbox']): Section[] {
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
   const today = midnight.getTime();
   const sections: Section[] = [
-    { title: 'Bugün', data: [] },
-    { title: 'Dün', data: [] },
-    { title: 'Daha önce', data: [] },
+    { title: t.today, data: [] },
+    { title: t.yesterday, data: [] },
+    { title: t.earlier, data: [] },
   ];
   for (const job of items) {
     const t = new Date(jobTime(job)).getTime();
@@ -47,12 +48,14 @@ function byDay(items: GenerationJob[]): Section[] {
 /** "Bildirimler": recipes prepared in the background, newest first. Opening the screen marks them seen. */
 export default function InboxScreen() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.browse.inbox;
   const bottom = useListBottomPadding('stack');
   const jobs = useGenerations();
   const markSeen = useMarkGenerationsSeen();
   const unseen = jobs.data?.unseen ?? 0;
   const items = jobs.data?.items ?? [];
-  const sections = byDay(items);
+  const sections = byDay(items, t);
   const preparing = items.filter((j) => j.status === 'pending').length;
 
   useEffect(() => {
@@ -66,8 +69,8 @@ export default function InboxScreen() {
     empty = <ErrorState title={err.title} message={err.message} onRetry={() => void jobs.refetch()} retrying={jobs.isRefetching} />;
   } else {
     empty = (
-      <EmptyState icon="notifications-outline" title="Bildirim yok" message="Elindekilerle hazırladığın tarifler bittiğinde burada görünür.">
-        <Button title="Elimde ne var?" onPress={() => router.push('/chef')} />
+      <EmptyState icon="notifications-outline" title={t.emptyTitle} message={t.emptyMessage}>
+        <Button title={s.browse.whatIHave} onPress={() => router.push('/chef')} />
       </EmptyState>
     );
   }
@@ -77,8 +80,8 @@ export default function InboxScreen() {
       header={
         <PageHeader
           back
-          title="Bildirimler"
-          subtitle={preparing > 0 ? `${preparing} tarif hazırlanıyor. Hazır olunca burada görünür.` : 'Hazırladığın tarifler bitince burada görünür.'}
+          title={t.title}
+          subtitle={preparing > 0 ? t.subtitlePreparing(preparing) : t.subtitle}
         />
       }>
       <SectionList
@@ -124,26 +127,28 @@ function StatusMark({ status }: { status: GenerationJob['status'] }) {
 
 function JobRow({ job }: { job: GenerationJob }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.browse.inbox;
   const start = useStartGeneration();
   const importRecipe = useImportRecipe();
   const reel = isReelImport(job.request);
-  const ingredients = isReelImport(job.request) ? `${sourceName(job.request.url)}’dan` : jobIngredients(job).join(', ');
+  const ingredients = isReelImport(job.request) ? t.fromSource(sourceName(job.request.url)) : jobIngredients(job).join(', ');
   const time = relativeTime(jobTime(job));
   const done = job.status === 'done';
   const failed = job.status === 'failed';
   const title = done
-    ? (job.title ?? 'Tarifin hazır')
+    ? (job.title ?? s.browse.jobs.ready)
     : failed
       ? reel
-        ? 'Tarif eklenemedi'
-        : 'Tarif hazırlanamadı'
+        ? t.addFailed
+        : s.browse.jobs.failed
       : reel
-        ? 'Tarif defterine ekleniyor'
-        : 'Tarifin hazırlanıyor';
+        ? t.adding
+        : s.browse.jobs.preparing;
   const detail = failed && job.error ? job.error.message : ingredients;
 
   const handlers = {
-    onSuccess: () => showToast({ title: 'Tarifin hazırlanıyor', message: 'Hazır olunca haber vereceğiz.' }),
+    onSuccess: () => showToast({ title: s.browse.jobs.preparing, message: s.browse.jobs.willNotify }),
     onError: (e: unknown) => showToast({ title: describeError(e).title, message: describeError(e).message }),
   };
   const retry = () => (isReelImport(job.request) ? importRecipe.mutate(job.request.url, handlers) : start.mutate(job.request, handlers));
@@ -161,19 +166,19 @@ function JobRow({ job }: { job: GenerationJob }) {
       <Text variant="footnote" color="textTertiary">
         {done ? (
           <Text variant="footnote" weight="700" color="success">
-            {'Hazır · '}
+            {`${t.ready} · `}
           </Text>
         ) : null}
         {time}
       </Text>
       {failed ? (
         <Button
-          title="Tekrar dene"
+          title={s.common.actions.retry}
           icon="refresh"
           variant="secondary"
           size="sm"
           loading={start.isPending || importRecipe.isPending}
-          accessibilityHint={reel ? "Tarifi yeniden eklemeyi dener" : "Aynı malzemelerle tarifi yeniden hazırlar"}
+          accessibilityHint={reel ? t.retryHintVideo : t.retryHintChef}
           onPress={retry}
           style={styles.retry}
         />
@@ -187,8 +192,8 @@ function JobRow({ job }: { job: GenerationJob }) {
         disabled={!job.entry_id}
         onPress={() => router.push(`/recipe/${job.entry_id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, hazır, ${time}`}
-        accessibilityHint="Tarifi açar"
+        accessibilityLabel={t.doneSpoken(title, time)}
+        accessibilityHint={s.browse.openRecipeHint}
         style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}>
         <StatusMark status={job.status} />
         {texts}

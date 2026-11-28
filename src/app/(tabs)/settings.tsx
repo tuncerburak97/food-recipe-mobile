@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
 import { ScreenPadding, TabBarHeight } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { setLanguageChoice, useLanguageChoice, useStrings, type LanguageChoice } from '@/i18n';
 import { notificationsApi, openPaywall, useNotificationPrefs, usePremium } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { registerPush } from '@/lib/push';
@@ -23,16 +24,23 @@ import { useMe } from '@/lib/queries';
 import { useAppearance, type Appearance } from '@/store/appearance';
 import { useSession } from '@/store/session';
 
-const APPEARANCE: { value: Appearance; label: string }[] = [
-  { value: 'light', label: 'Açık' },
-  { value: 'dark', label: 'Koyu' },
-  { value: 'system', label: 'Sistem' },
-];
-
 /** "Profil" tab: who you are on the cream page, then a short menu on the white sheet. */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.settings;
+  const language = useLanguageChoice();
+  const appearances: { value: Appearance; label: string }[] = [
+    { value: 'light', label: t.appearance.light },
+    { value: 'dark', label: t.appearance.dark },
+    { value: 'system', label: t.appearance.system },
+  ];
+  const languages: { value: LanguageChoice; label: string }[] = [
+    { value: 'system', label: t.language.system },
+    { value: 'tr', label: t.language.tr },
+    { value: 'en', label: t.language.en },
+  ];
   const scroll = sheetScrollStyles(colors);
   const me = useMe().data;
   const { signOut } = useSession();
@@ -50,9 +58,9 @@ export default function SettingsScreen() {
       client.setQueryData(['notification-prefs'], await notificationsApi.set(wanted));
       track(wanted ? 'notifications_allowed' : 'notifications_declined', { how: 'settings' });
       if (!reachable) {
-        Alert.alert('Bildirimler telefonda kapalı', 'Açmak için telefonunun Ayarlar’ında Tarif Defteri’nin bildirimlerine izin verebilirsin.', [
-          { text: 'Şimdi değil', style: 'cancel' },
-          { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
+        Alert.alert(t.notifications.offTitle, t.notifications.offMessage, [
+          { text: s.common.actions.notNow, style: 'cancel' },
+          { text: s.common.actions.openSettings, onPress: () => Linking.openSettings() },
         ]);
       }
     } catch {
@@ -61,25 +69,21 @@ export default function SettingsScreen() {
   };
   const p = me?.profile;
   const guest = me?.guest ?? true;
-  const name = me?.name || (guest ? 'Misafir' : 'Üye');
-  const recipes = `${me?.recipeCount ?? 0} tarif`;
+  const name = me?.name || (guest ? s.common.words.guest : s.common.words.member);
+  const recipes = s.common.words.recipes(me?.recipeCount ?? 0);
 
   // One line that tells what the recipes are tailored to, e.g. "2 kişi · Vejetaryen · Kuruyemiş alerjisi".
   const prefs = [
     HOUSEHOLD.find((o) => o.value === p?.household)?.hint,
     ...(p?.diet ?? []).map((d) => labelOf(DIET, d)),
-    ...(p?.allergies ?? []).map((a) => `${labelOf(ALLERGY, a)} alerjisi`),
+    ...(p?.allergies ?? []).map((a) => t.allergyOf(labelOf(ALLERGY, a) ?? a)),
   ].filter(Boolean);
 
   const startOver = () =>
-    Alert.alert(
-      'Baştan başla',
-      'Bu telefondaki misafir hesabın kapanır ve tanışma sorularından yeniden başlarsın. Kayıtlı tariflerin bu telefonda görünmez.',
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Baştan başla', style: 'destructive', onPress: signOut },
-      ],
-    );
+    Alert.alert(t.app.startOver, t.app.startOverMessage, [
+      { text: s.common.actions.cancel, style: 'cancel' },
+      { text: t.app.startOver, style: 'destructive', onPress: signOut },
+    ]);
 
   return (
     <ScrollView style={scroll.scroll} contentContainerStyle={scroll.content} showsVerticalScrollIndicator={false}>
@@ -92,56 +96,62 @@ export default function SettingsScreen() {
                 <Text variant="title" numberOfLines={1} accessibilityRole="header" style={styles.shrink}>
                   {name}
                 </Text>
-                {premium ? <Tag label="Premium" tone="accent" /> : null}
+                {premium ? <Tag label={s.common.words.premium} tone="accent" /> : null}
               </View>
               <Text variant="subhead" color="textSecondary" numberOfLines={1}>
-                {guest ? `Misafir hesap · ${recipes}` : `${me?.email ?? 'Üye'} · ${recipes}`}
+                {guest ? t.guestAccount(recipes) : `${me?.email ?? t.memberFallback} · ${recipes}`}
               </Text>
             </View>
           </View>
         }
         sheetStyle={[styles.sheet, { paddingBottom: TabBarHeight + insets.bottom + 16 }]}>
-        <ListGroup title="Hesabım">
+        <ListGroup title={t.account.title}>
           <ListRow
             first
             icon="shield-checkmark-outline"
-            title="Hesap ve üyelik"
-            subtitle={guest ? 'Giriş yap, tariflerin kaybolmasın' : premium ? 'Premium üye' : 'Ücretsiz plan'}
+            title={t.account.membership}
+            subtitle={guest ? t.account.membershipGuest : premium ? t.account.membershipPremium : t.account.membershipFree}
             onPress={() => router.push('/account')}
           />
           {on && !premium ? (
             <ListRow
               icon="sparkles-outline"
-              title="Premium’a geç"
-              subtitle={config.billing.paywall.subtitle || 'Sınırsız tarif ve video'}
+              title={t.account.goPremium}
+              subtitle={config.billing.paywall.subtitle || t.account.goPremiumHint}
               onPress={() => openPaywall('settings')}
             />
           ) : null}
           <ListRow
             icon="person-outline"
-            title="Kişisel bilgiler ve tercihler"
-            subtitle={prefs.length ? prefs.join(' · ') : 'Ad, beslenme, alerjiler, mutfak tercihleri'}
+            title={t.account.preferences}
+            subtitle={prefs.length ? prefs.join(' · ') : t.account.preferencesHint}
             onPress={() => router.push('/profile')}
           />
           <ListRow
             icon="journal-outline"
-            title="Pişirdiklerim"
-            subtitle="Pişirdiğin yemekler, notların ve fotoğrafların"
+            title={t.account.journal}
+            subtitle={t.account.journalHint}
             onPress={() => router.push('/journal')}
           />
         </ListGroup>
 
         <KitchenListGroup />
 
-        <ListGroup title="Görünüm" footer="Sistem seçiliyken telefonunun açık ya da koyu ayarı kullanılır.">
+        <ListGroup title={t.appearance.title} footer={t.appearance.footer}>
           <View style={styles.segment}>
-            <SegmentedControl<Appearance> label="Görünüm" segments={APPEARANCE} value={appearance} onChange={setAppearance} />
+            <SegmentedControl<Appearance> label={t.appearance.title} segments={appearances} value={appearance} onChange={setAppearance} />
+          </View>
+        </ListGroup>
+
+        <ListGroup title={t.language.title} footer={t.language.footer}>
+          <View style={styles.segment}>
+            <SegmentedControl<LanguageChoice> label={t.language.title} segments={languages} value={language} onChange={setLanguageChoice} />
           </View>
         </ListGroup>
 
         {/* Only where the server knows the choice: an older server has nothing to switch. */}
         {reminders && Platform.OS !== 'web' ? (
-          <ListGroup title="Bildirimler">
+          <ListGroup title={t.notifications.title}>
             <ListRow
               first
               icon="notifications-outline"
@@ -153,23 +163,23 @@ export default function SettingsScreen() {
           </ListGroup>
         ) : null}
 
-        <ListGroup title="Uygulama">
-          <ListRow first icon="map-outline" title="Uygulamayı tanı" subtitle="Özelliklerin kısa tanıtımı" onPress={() => router.push('/tour')} />
+        <ListGroup title={t.app.title}>
+          <ListRow first icon="map-outline" title={t.app.tour} subtitle={t.app.tourHint} onPress={() => router.push('/tour')} />
           <ListRow
             icon="logo-instagram"
-            title="Paylaşım menüsünü kur"
-            subtitle="Paylaş menüsünde Tarif Defteri ilk sırada olsun"
+            title={t.app.shareMenu}
+            subtitle={t.app.shareMenuHint}
             onPress={() => setGuide(true)}
           />
-          <ListRow icon="information-circle-outline" title="Sürüm" value={Constants.expoConfig?.version ?? '-'} />
+          <ListRow icon="information-circle-outline" title={t.app.version} value={Constants.expoConfig?.version ?? '-'} />
           {guest ? (
             <ListRow
               icon="refresh-outline"
-              title="Baştan başla"
-              subtitle="Yeni bir misafir hesapla tanışma sorularından başla"
+              title={t.app.startOver}
+              subtitle={t.app.startOverHint}
               danger
               onPress={startOver}
-              accessibilityHint="Önce onay ister"
+              accessibilityHint={t.app.asksFirst}
             />
           ) : null}
         </ListGroup>

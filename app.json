@@ -17,7 +17,8 @@
         "tinted": "./assets/icon/icon-tinted.png"
       },
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
       },
       "usesAppleSignIn": true,
       "associatedDomains": [
@@ -33,6 +34,10 @@
         "backgroundColor": "#D0582D"
       },
       "predictiveBackGestureEnabled": false
+    },
+    "locales": {
+      "tr": "./locales/tr.json",
+      "en": "./locales/en.json"
     },
     "web": {
       "output": "static",
@@ -95,7 +100,12 @@
           "cameraPermission": "Pişirdiğin yemeğin fotoğrafını çekebilmen için kamera gerekiyor."
         }
       ],
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["tr", "en"]
+        }
+      ],
       "expo-apple-authentication"
     ],
     "experiments": {

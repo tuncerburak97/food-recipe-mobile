@@ -22,6 +22,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { lower, strings, useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { capitalize, upperTr } from '@/lib/format';
 import { ALLERGY, CUISINE, DIET, HOUSEHOLD, personaFor, type CookProfile } from '@/lib/profile';
@@ -31,20 +32,24 @@ const ITEM_MS = 1100;
 const PERSONA_MS = 1600;
 const ORBIT = ['🍅', '🧄', '🌿', '🍋', '🧀', '🌶️'];
 
-/** Four lines that say what is being set up, from the user's own answers. */
+/**
+ * Four lines that say what is being set up, from the user's own answers. Each line is a whole
+ * sentence of the app's language; the answers named in it are joined by that language too.
+ */
 function itemsFor(p: CookProfile): string[] {
+  const t = strings().onboarding.preparing;
   const labels = (opts: { value: string; label: string }[], vs: string[]) =>
-    vs.map((v) => opts.find((o) => o.value === v)?.label).filter(Boolean).slice(0, 2).join(' ve ');
+    t.list(vs.map((v) => opts.find((o) => o.value === v)?.label).filter((l): l is string => !!l).slice(0, 2));
   const household = HOUSEHOLD.find((o) => o.value === p.household)?.hint;
   const minutes = p.weeknight_minutes;
   const cuisines = labels(CUISINE, p.cuisines);
   const diet = labels(DIET, p.diet);
-  const allergy = labels(ALLERGY, p.allergies).toLocaleLowerCase('tr');
+  const allergy = lower(labels(ALLERGY, p.allergies));
   return [
-    household ? `Porsiyonlar ${household} için ayarlanıyor` : 'Porsiyonlar ayarlanıyor',
-    !minutes ? 'Vaktine uygun tarifler seçiliyor' : minutes < 60 ? `${minutes} dakikaya sığan tarifler seçiliyor` : 'Uzun ve keyifli tarifler de seçiliyor',
-    allergy ? `${capitalize(allergy)} her tarifte gözetilecek` : diet ? `${diet} beslenmen Yapay Zeka Şefi’ne öğretiliyor` : 'Yapay Zeka Şefi damak zevkini öğreniyor',
-    cuisines ? `${cuisines} mutfağından öneriler hazırlanıyor` : 'Sana özel öneriler hazırlanıyor',
+    household ? t.portionsFor(household) : t.portions,
+    !minutes ? t.time : minutes < 60 ? t.timeWithin(minutes) : t.timeLong,
+    allergy ? t.allergies(capitalize(allergy)) : diet ? t.diet(diet) : t.taste,
+    cuisines ? t.cuisines(cuisines) : t.suggestions,
   ];
 }
 
@@ -63,6 +68,8 @@ interface Props {
 export function PreparingStep({ name, profile, onFinish }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const t = s.onboarding.preparing;
   const [items] = useState(() => itemsFor(profile));
   const [persona] = useState(() => personaFor(profile));
   const [ticked, setTicked] = useState(0);
@@ -130,7 +137,7 @@ export function PreparingStep({ name, profile, onFinish }: Props) {
         {done ? (
           <Animated.View key="done" entering={FadeInUp.springify().damping(14)} style={styles.copy}>
             <Text variant="overline" color="accentText" align="center">
-              {upperTr(name ? `${name}, mutfaktaki unvanın` : 'Mutfaktaki unvanın')}
+              {upperTr(name ? t.personaKickerNamed(name) : t.personaKicker)}
             </Text>
             <Text variant="display" align="center" accessibilityRole="header">
               {persona.title}
@@ -142,17 +149,17 @@ export function PreparingStep({ name, profile, onFinish }: Props) {
         ) : (
           <Animated.View key="working" entering={FadeIn.duration(300)} style={styles.copy}>
             <Text variant="overline" color="textTertiary" align="center">
-              {upperTr('Yapay Zeka Şefi hazırlanıyor')}
+              {upperTr(t.kicker)}
             </Text>
             <Text variant="display" align="center" accessibilityRole="header">
-              {name ? `${name}, mutfağın kuruluyor` : 'Mutfağın kuruluyor'}
+              {name ? t.titleNamed(name) : t.title}
             </Text>
           </Animated.View>
         )}
       </View>
 
       <View style={styles.bottom}>
-        <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="progressbar" accessibilityLabel="Hazırlanıyor">
+        <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="progressbar" accessibilityLabel={t.progress}>
           <Animated.View style={[styles.fill, { backgroundColor: colors.accent }, bar]} />
         </View>
         <View style={styles.items}>
@@ -180,13 +187,13 @@ export function PreparingStep({ name, profile, onFinish }: Props) {
             <Text variant="footnote" color="danger" align="center">
               {error.title}. {error.message}
             </Text>
-            <Button title="Tekrar dene" icon="refresh" onPress={save} loading={saving} />
+            <Button title={s.common.actions.retry} icon="refresh" onPress={save} loading={saving} />
           </Animated.View>
         ) : done ? (
           <Animated.View entering={FadeIn.delay(300)} style={styles.opening}>
             <ActivityIndicator size="small" color={colors.textTertiary} />
             <Text variant="subhead" color="textTertiary">
-              Uygulama açılıyor
+              {t.opening}
             </Text>
           </Animated.View>
         ) : null}

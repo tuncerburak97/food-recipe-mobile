@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   icon: IconName;
@@ -40,18 +41,20 @@ export function EmptyState({ icon, title, message, tone = 'neutral', children }:
 
 /** A failure with a retry button. */
 export function ErrorState({ title, message, onRetry, retrying }: { title: string; message?: string; onRetry?: () => void; retrying?: boolean }) {
+  const s = useStrings();
   return (
     <EmptyState icon="cloud-offline-outline" tone="danger" title={title} message={message}>
-      {onRetry ? <Button title="Tekrar dene" icon="refresh" variant="secondary" loading={retrying} onPress={onRetry} /> : null}
+      {onRetry ? <Button title={s.common.actions.retry} icon="refresh" variant="secondary" loading={retrying} onPress={onRetry} /> : null}
     </EmptyState>
   );
 }
 
 /** A calm spinner for a whole area. */
-export function LoadingState({ label = 'Yükleniyor' }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
-    <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+    <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={label ?? s.browse.ui.loading}>
       <ActivityIndicator color={colors.textSecondary} />
     </View>
   );

@@ -4,6 +4,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 import type { RecorderPhase } from './use-voice-recorder';
 
@@ -16,12 +17,13 @@ const SIZE = 96;
  */
 export function RecordButton({ phase, onPress, disabled }: { phase: RecorderPhase; onPress: () => void; disabled?: boolean }) {
   const { colors } = useTheme();
+  const t = useStrings().voiceRecipe.record;
   const look: { bg: string; fg: string; border: string; icon: IconName; label: string } =
     phase === 'idle'
-      ? { bg: colors.accentStrong, fg: colors.onAccent, border: colors.accentStrong, icon: 'mic-outline', label: 'Kayda başla' }
+      ? { bg: colors.accentStrong, fg: colors.onAccent, border: colors.accentStrong, icon: 'mic-outline', label: t.start }
       : phase === 'recording'
-        ? { bg: colors.surfaceMuted, fg: colors.text, border: colors.surfaceMuted, icon: 'pause', label: 'Duraklat' }
-        : { bg: colors.surface, fg: colors.accentText, border: colors.accentStrong, icon: 'mic-outline', label: 'Devam et' };
+        ? { bg: colors.surfaceMuted, fg: colors.text, border: colors.surfaceMuted, icon: 'pause', label: t.pause }
+        : { bg: colors.surface, fg: colors.accentText, border: colors.accentStrong, icon: 'mic-outline', label: t.resume };
 
   return (
     <View style={styles.wrap}>

@@ -7,16 +7,8 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { useAppConfig } from '@/lib/access';
-
-/** Headlines by why the sheet opened; without a reason the server's texts are used. */
-const REASONS: Record<string, { title: string; subtitle: string }> = {
-  share: { title: 'Paylaşmak için giriş yap', subtitle: 'Tarifini tek linkle gönder; açan kişi kendi defterine ekleyebilsin.' },
-  limit: { title: 'Giriş yap, daha fazlasını aç', subtitle: 'Üyeler her gün daha fazla tarif açar ve daha fazla video ekler. Ücretsiz.' },
-  save: { title: 'Tariflerin kaybolmasın', subtitle: 'Giriş yap; telefonun değişse de defterin seninle gelsin.' },
-  purchase: { title: 'Premium her cihazında açılsın', subtitle: 'Giriş yap; aboneliğin hesabına bağlansın ve tüm cihazlarında geçerli olsun.' },
-  returning: { title: 'Tekrar hoş geldin', subtitle: 'Giriş yap; defterin, dolabın ve tercihlerin olduğu gibi gelsin.' },
-};
 
 /**
  * The sign-in sheet's content: why it is worth it, then Apple and Google. Shown as the /sign-in
@@ -30,8 +22,11 @@ const REASONS: Record<string, { title: string; subtitle: string }> = {
 export function SignInPanel({ reason, onClose, fill = false }: { reason?: string; onClose: () => void; fill?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const t = useStrings().account;
   const { billing } = useAppConfig();
-  const head = (reason && REASONS[reason]) || { title: billing.account.title, subtitle: billing.account.subtitle };
+  // Headlines by why the sheet opened; without a reason the server's texts are used.
+  const reasons: Record<string, { title: string; subtitle: string } | undefined> = t.signIn.reasons;
+  const head = (reason && reasons[reason]) || { title: billing.account.title, subtitle: billing.account.subtitle };
 
   const padding = { paddingBottom: insets.bottom + 24 };
   const body = (
@@ -52,11 +47,11 @@ export function SignInPanel({ reason, onClose, fill = false }: { reason?: string
       <SignInButtons onDone={onClose} />
 
       <Text variant="footnote" color="textTertiary" align="center">
-        Bu telefondaki tariflerin, dolabın ve listelerin hesabına taşınır. Şifre istemeyiz.
+        {t.signIn.note}
         {billing.legal.privacy_url ? ' ' : ''}
         {billing.legal.privacy_url ? (
           <Text variant="footnote" color="accentText" onPress={() => Linking.openURL(billing.legal.privacy_url)} accessibilityRole="link">
-            Gizlilik
+            {t.privacy}
           </Text>
         ) : null}
       </Text>

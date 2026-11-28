@@ -15,8 +15,8 @@ import { SkeletonBlock, SkeletonPulse } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
-import { PANTRY_PICKS } from '@/lib/chef';
 import { capitalize, upperTr } from '@/lib/format';
 import { kitchenKey, pantryChanging, pantryItems, useAddPantry, usePantry, useRemovePantry, type PantryItem } from '@/lib/kitchen';
 import { showToast } from '@/store/toast';
@@ -29,6 +29,8 @@ import { showToast } from '@/store/toast';
 export default function PantryScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const t = s.kitchen.pantry;
   const client = useQueryClient();
   const pantry = usePantry();
   const add = useAddPantry();
@@ -53,7 +55,7 @@ export default function PantryScreen() {
       .mutateAsync({ text })
       .then((res) => {
         setDraft('');
-        if (!res.added?.length) showToast({ title: 'Bunlar zaten dolabında' });
+        if (!res.added?.length) showToast({ title: t.alreadyThere });
       })
       .catch(failed);
 
@@ -62,8 +64,8 @@ export default function PantryScreen() {
       .mutateAsync(item)
       .then(() =>
         showToast({
-          title: `${capitalize(item.name)} çıkarıldı`,
-          action: { label: 'Geri al', onPress: () => void add.mutateAsync({ names: [item.name] }).catch(failed) },
+          title: t.removed(capitalize(item.name)),
+          action: { label: s.common.actions.undo, onPress: () => void add.mutateAsync({ names: [item.name] }).catch(failed) },
         }),
       )
       .catch(failed);
@@ -104,8 +106,8 @@ export default function PantryScreen() {
     body = (
       <EmptyState
         icon="file-tray-stacked-outline"
-        title="Dolabın boş"
-        message="Evde olanları yaz ya da aşağıdan seç. Tariflerde neyin eksik olduğunu, bu akşam ne yapabileceğini gösterelim."
+        title={t.emptyTitle}
+        message={t.emptyMessage}
       />
     );
   } else {
@@ -130,12 +132,12 @@ export default function PantryScreen() {
   const picks = (
     <View style={styles.group}>
       <Text variant="overline" color="textTertiary" accessibilityRole="header" style={styles.overline}>
-        {upperTr('Hızlı ekle')}
+        {upperTr(t.quickAdd)}
       </Text>
       <ChipWrap>
-        {PANTRY_PICKS.map((p) => {
-          const key = kitchenKey(p.name);
-          return <Chip key={p.name} label={p.name} tone="sunken" selected={byKey.has(key) || adding.includes(key)} onPress={() => togglePick(p.name)} />;
+        {t.picks.map((name) => {
+          const key = kitchenKey(name);
+          return <Chip key={name} label={name} tone="sunken" selected={byKey.has(key) || adding.includes(key)} onPress={() => togglePick(name)} />;
         })}
       </ChipWrap>
     </View>
@@ -146,8 +148,8 @@ export default function PantryScreen() {
       header={
         <PageHeader
           back
-          title="Dolabım"
-          subtitle={count > 0 ? `${count} malzeme. Tariflerde eksikleri buna göre gösteririz.` : 'Evde olanları ekle, tariflerde eksikleri gösterelim.'}
+          title={t.title}
+          subtitle={count > 0 ? t.subtitle(count) : t.subtitleEmpty}
         />
       }>
       <ScrollView
@@ -165,13 +167,13 @@ export default function PantryScreen() {
           />
         }>
         <AddField
-          label="Dolabına ekle"
+          label={t.addLabel}
           value={draft}
           onChangeText={setDraft}
           onSubmit={addText}
           busy={add.isPending && !adding.length}
-          placeholder="ör. domates, yoğurt, kıyma"
-          help="Birden fazlasını virgülle ayırarak yazabilirsin."
+          placeholder={t.placeholder}
+          help={t.help}
         />
         {body}
         {list ? picks : null}
@@ -179,9 +181,9 @@ export default function PantryScreen() {
       {count > 0 ? (
         <StickyFooter>
           <Text variant="footnote" color="textSecondary" align="center">
-            Dolabındakilerle sana bir tarif hazırlayalım
+            {t.cookHint}
           </Text>
-          <Button title="Dolabımla tarif hazırla" icon="sparkles-outline" onPress={cook} />
+          <Button title={t.cook} icon="sparkles-outline" onPress={cook} />
         </StickyFooter>
       ) : null}
     </SheetLayout>

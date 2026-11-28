@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { getLang, strings } from '@/i18n';
 import type { CookProfile } from '@/lib/profile';
 
 import type {
@@ -98,6 +99,8 @@ export function authHeaders(): Record<string, string> {
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
     ...(APP_VERSION ? { 'X-App-Version': APP_VERSION } : {}),
+    // The language the app is in: the server answers with its texts, errors and AI replies in it.
+    'Accept-Language': getLang(),
   };
 }
 
@@ -123,8 +126,8 @@ export async function request<T>(path: string, init: RequestInit, timeoutMs: num
     });
   } catch {
     throw controller.signal.aborted
-      ? new ApiError('TIMEOUT', 'İstek zaman aşımına uğradı')
-      : new ApiError('NETWORK_ERROR', `Sunucuya ulaşılamadı (${API_BASE_URL})`);
+      ? new ApiError('TIMEOUT', strings().common.errors.timeoutShort)
+      : new ApiError('NETWORK_ERROR', strings().common.errors.unreachableShort(API_BASE_URL));
   } finally {
     clearTimeout(timer);
   }
@@ -133,10 +136,10 @@ export async function request<T>(path: string, init: RequestInit, timeoutMs: num
   try {
     body = await res.json();
   } catch {
-    throw new ApiError('INVALID_RESPONSE', 'Sunucudan beklenmeyen bir yanıt geldi', res.status);
+    throw new ApiError('INVALID_RESPONSE', strings().common.errors.invalidResponse, res.status);
   }
   if (!body.success || body.data === undefined) {
-    const err = ApiError.from(body.error ?? { code: 'UNKNOWN', message: 'Bilinmeyen hata' }, res.status);
+    const err = ApiError.from(body.error ?? { code: 'UNKNOWN', message: strings().common.errors.unknown }, res.status);
     // Something the user did hit a limit: the paywall opens. Reading (GET) is left to the screen,
     // which shows the limit in place (a locked recipe).
     if ((init.method ?? 'GET') !== 'GET') notifyLimit(err);
@@ -413,7 +416,7 @@ export const api = {
       200_000,
     );
     if (data.recipe_error) throw ApiError.from(data.recipe_error);
-    if (!data.recipe) throw new ApiError('RECIPE_AGENT_ERROR', 'Tarif oluşturulamadı');
+    if (!data.recipe) throw new ApiError('RECIPE_AGENT_ERROR', strings().common.errors.recipeFailedShort);
     return data;
   },
 };
@@ -426,80 +429,76 @@ export function videoSource(shortcode: string) {
   };
 }
 
-/** User-facing Turkish text for an error. */
+/** User-facing text for an error, in the app's language. */
 export function describeError(err: unknown): { title: string; message: string } {
+  const e = strings().common.errors;
   const code = err instanceof ApiError ? err.code : 'UNKNOWN';
   switch (code) {
     case 'NETWORK_ERROR':
-      return { title: 'Sunucuya ulaşılamadı', message: 'İnternet bağlantını ya da backend’in çalıştığını kontrol et.' };
+      return e.network;
     case 'TIMEOUT':
-      return { title: 'Zaman aşımı', message: 'İşlem beklenenden uzun sürdü. Tekrar dener misin?' };
+      return e.timeout;
     case 'INVALID_INPUT':
-      return { title: 'Geçersiz link', message: 'Bu bir Instagram ya da YouTube video linki gibi görünmüyor.' };
+      return e.invalidLink;
     case 'REEL_NOT_FOUND':
-      return { title: 'Video bulunamadı', message: 'Paylaşım silinmiş ya da gizli bir hesaba ait olabilir.' };
+      return e.reelNotFound;
     case 'NOT_A_VIDEO':
-      return { title: 'Video değil', message: 'Bu paylaşım bir video değil. Bir video linki dene.' };
+      return e.notAVideo;
     case 'INSTAGRAM_RATE_LIMITED':
     case 'RECIPE_AGENT_RATE_LIMITED':
-      return { title: 'Biraz yavaşlayalım', message: 'Çok fazla istek gönderildi. Birkaç dakika sonra tekrar dene.' };
+      return e.rateLimited;
     case 'YOUTUBE_NOT_CONFIGURED':
-      return { title: 'YouTube şu an kapalı', message: 'YouTube videoları şu an eklenemiyor. Birazdan tekrar dener misin?' };
+      return e.youtubeOff;
     case 'INSTAGRAM_LOGIN_REQUIRED':
-      return { title: 'Instagram bağlantısı yok', message: 'Sunucunun Instagram oturumu yenilenmeli.' };
+      return e.instagramLogin;
     case 'NO_RECIPE_TEXT':
-      return { title: 'Açıklama boş', message: 'Bu videonun açıklamasında tarif bulunamadı.' };
+      return e.noRecipeText;
     case 'NOT_A_RECIPE':
-      return { title: 'Bu paylaşımda tarif yok', message: 'AI açıklamada malzeme ya da yapılış bulamadı.' };
+      return e.notARecipe;
     case 'CANNOT_COOK':
-      return { title: 'Bununla tarif çıkmadı', message: err instanceof Error ? err.message : 'Birkaç malzeme daha ekler misin?' };
+      return { title: e.cannotCook.title, message: err instanceof Error ? err.message : e.cannotCook.message };
     case 'CHEF_UNSAFE':
-      return { title: 'Güvenli bir tarif bulamadık', message: 'Alerji ve beslenme tercihlerine uymayan bir şey çıktı, göstermedik. Tekrar dener misin?' };
+      return e.chefUnsafe;
     case 'AGENT_RATE_LIMITED':
-      return { title: 'Biraz yavaşlayalım', message: 'Kısa sürede çok soru sordun. Birkaç dakika sonra tekrar dene.' };
+      return e.agentRateLimited;
     case 'AGENT_NOT_CONFIGURED':
-      return { title: 'Asistan şu an kapalı', message: 'Birazdan tekrar dene.' };
+      return e.agentOff;
     case 'CREATOR_NOT_FOUND':
-      return { title: 'Profil bulunamadı', message: 'Bu hesaptan kayıtlı tarif yok.' };
+      return e.creatorNotFound;
     case 'RECIPE_NOT_FOUND':
-      return { title: 'Tarif bulunamadı', message: 'Bu tarif silinmiş olabilir.' };
+      return e.recipeNotFound;
     case 'LIMIT_REACHED': {
       // A used-up total does not come back tomorrow; only a day's allowance does.
       const total = err instanceof ApiError && (err.details as { period?: string } | undefined)?.period === 'total';
-      return {
-        title: err instanceof Error && err.message ? err.message : total ? 'Ücretsiz hakların bitti' : 'Bugünlük hakkın doldu',
-        message: total ? 'Premium ile sınırsız devam edebilirsin.' : 'Yarın yeniden açılır. Beklemek istemezsen Premium ile sınırsız devam edebilirsin.',
-      };
+      const fallback = total ? e.limitTotal : e.limitDay;
+      return { title: err instanceof Error && err.message ? err.message : fallback.title, message: fallback.message };
     }
     case 'SIGN_IN_REQUIRED':
-      return { title: 'Önce giriş yap', message: 'Bu özellik için Apple ya da Google ile giriş yapman yeterli.' };
+      return e.signInRequired;
     case 'SIGN_IN_INVALID':
-      return { title: 'Giriş doğrulanamadı', message: 'Tekrar dener misin?' };
+      return e.signInInvalid;
     case 'SIGN_IN_UNAVAILABLE':
     case 'SIGN_IN_RETRY':
-      return { title: 'Giriş şu an yapılamadı', message: 'Birazdan tekrar dener misin?' };
+      return e.signInUnavailable;
     case 'SIGN_IN_NOT_CONFIGURED':
-      return { title: 'Bu giriş yöntemi kapalı', message: 'Diğer giriş yöntemini deneyebilirsin.' };
+      return e.signInOff;
     case 'ACCOUNT_ALREADY_LINKED':
-      return { title: 'Bu hesap başka bir kimliğe bağlı', message: 'Farklı bir hesapla girmek için önce çıkış yap.' };
+      return e.accountLinked;
     case 'SHARE_NOT_FOUND':
-      return { title: 'Tarif bulunamadı', message: 'Bu tarif artık paylaşılmıyor.' };
+      return e.shareNotFound;
     case 'AUTH_REQUIRED':
     case 'INVALID_TOKEN':
-      return { title: 'Oturum bulunamadı', message: 'Devam etmek için tekrar giriş yapmalısın.' };
+      return e.sessionMissing;
     case 'DATABASE_REQUIRED':
-      return { title: 'Veritabanı kapalı', message: 'Sunucu veritabanı olmadan çalışıyor.' };
+      return e.databaseOff;
     case 'ASSISTANT_NOT_CONFIGURED':
-      return { title: 'Asistan şu an kapalı', message: 'Sunucuda yapay zeka ayarlı değil.' };
+      return e.assistantOff;
     case 'RECIPE_AGENT_NOT_CONFIGURED':
-      return { title: 'AI servisi kapalı', message: 'Sunucuda tarif agent’ı ayarlı değil (BASETEN_API_KEY).' };
+      return e.recipeAgentOff;
     case 'RECIPE_AGENT_ERROR':
     case 'RECIPE_AGENT_AUTH_FAILED':
-      return { title: 'Tarif oluşturulamadı', message: 'AI tarifi çıkaramadı. Tekrar denemek ister misin?' };
+      return e.recipeFailed;
     default:
-      return {
-        title: 'Bir şeyler ters gitti',
-        message: err instanceof Error ? err.message : 'Beklenmeyen bir hata oluştu.',
-      };
+      return { title: e.generic.title, message: err instanceof Error ? err.message : e.generic.message };
   }
 }

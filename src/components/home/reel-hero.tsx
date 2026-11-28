@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 /**
  * Home, under the assistant: turn an Instagram video into a recipe, as a quiet row on the page (the
@@ -16,6 +17,8 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function ReelHero() {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.home.reel;
   const guide = useShareGuideOnce('home');
   return (
     <View style={[styles.strip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -25,17 +28,17 @@ export function ReelHero() {
         scaleTo={0.985}
         onPress={() => guide.offer(() => router.push('/add'))}
         accessibilityRole="button"
-        accessibilityLabel="Videodan tarife. Instagram ya da YouTube video linkini yapıştır, tarif çıkarılsın."
+        accessibilityLabel={t.label}
         style={styles.main}>
         <View style={[styles.badge, { backgroundColor: colors.ink }]}>
           <Icon name="logo-instagram" size={19} color={colors.onInk} />
         </View>
         <View style={styles.texts}>
           <Text variant="headline" numberOfLines={1}>
-            Videodan tarife
+            {t.title}
           </Text>
           <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-            Reels linkini yapıştır, tarif olsun
+            {t.subtitle}
           </Text>
         </View>
       </PressableScale>
@@ -43,11 +46,11 @@ export function ReelHero() {
         onPress={() => router.push({ pathname: '/add', params: { paste: '1' } })}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel="Kopyaladığın linki yapıştır"
+        accessibilityLabel={t.pasteLabel}
         style={({ pressed }) => [styles.paste, { backgroundColor: colors.accentStrong }, pressed && { opacity: 0.85 }]}>
         <Icon name="clipboard-outline" size={14} color={colors.onAccent} />
         <Text variant="subhead" weight="700" tint={colors.onAccent}>
-          Yapıştır
+          {s.common.actions.paste}
         </Text>
       </Pressable>
     </View>

@@ -14,17 +14,19 @@ import Animated, {
 import { AssistantAvatar } from '@/components/assistant/chat-bubble';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 /** Three softly pulsing dots while the assistant is answering. */
 export function TypingIndicator() {
   const { colors } = useTheme();
+  const t = useStrings().assistant.bubble;
   return (
     <Animated.View
       entering={FadeIn.duration(200)}
       style={styles.row}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Asistan yazıyor"
+      accessibilityLabel={t.typing}
       accessibilityLiveRegion="polite">
       <AssistantAvatar />
       <View style={[styles.bubble, { backgroundColor: colors.surface, borderColor: colors.border }]}>

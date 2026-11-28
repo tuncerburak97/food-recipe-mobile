@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { strings } from '@/i18n';
 import { cancelAlarm, scheduleAlarm } from '@/lib/alarm';
 import { syncLiveActivity } from '@/lib/live-activity';
 
@@ -67,7 +68,8 @@ function ensureTicker() {
 }
 
 async function arm(t: CookTimer, endsAt: number) {
-  const id = await scheduleAlarm(endsAt, 'Süre doldu', `${t.label}\n${t.recipeTitle}`);
+  // In the app's language at the moment the alarm is set, like the timer's own label.
+  const id = await scheduleAlarm(endsAt, strings().cook.timer.timesUp, `${t.label}\n${t.recipeTitle}`);
   // The timer may have been paused or removed while the notification was being scheduled.
   const current = timers.find((x) => x.id === t.id);
   if (!current || current.status !== 'running' || current.endsAt !== endsAt) {

@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 import { acknowledgeTimer, extendTimer, useTimers } from '@/store/timers';
 
@@ -21,6 +22,7 @@ const MAX_BUZZES = 20;
  */
 export function TimerAlarm() {
   const { colors } = useTheme();
+  const s = useStrings();
   const ringing = useTimers().find((t) => t.status === 'done' && !t.acknowledged);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function TimerAlarm() {
         </View>
         <View style={styles.texts}>
           <Text variant="overline" color="accentText" align="center">
-            {upperTr('Süre doldu')}
+            {upperTr(s.cook.timer.timesUp)}
           </Text>
           <Text variant="title" align="center" numberOfLines={3}>
             {ringing.label}
@@ -57,11 +59,11 @@ export function TimerAlarm() {
           </Text>
         </View>
         <View style={styles.buttons}>
-          <Button title="+1 dk" variant="outline" onPress={() => extendTimer(ringing.id, 1)} accessibilityHint="Bir dakika daha sayar" style={styles.extend} />
-          <Button title="Tamam" onPress={() => acknowledgeTimer(ringing.id)} accessibilityHint="Alarmı kapatır" style={styles.flex} />
+          <Button title={s.cook.timer.addMinutes(1)} variant="outline" onPress={() => extendTimer(ringing.id, 1)} accessibilityHint={s.cook.alarm.addOneHint} style={styles.extend} />
+          <Button title={s.common.actions.ok} onPress={() => acknowledgeTimer(ringing.id)} accessibilityHint={s.cook.alarm.dismissHint} style={styles.flex} />
         </View>
         <Button
-          title="Tarife git"
+          title={s.cook.alarm.openRecipe}
           variant="ghost"
           size="md"
           trailingIcon="chevron-forward"
@@ -69,7 +71,7 @@ export function TimerAlarm() {
             acknowledgeTimer(ringing.id);
             router.push(`/cook/${ringing.entryId}`);
           }}
-          accessibilityHint="Alarmı kapatır ve pişirme ekranını açar"
+          accessibilityHint={s.cook.alarm.openRecipeHint}
         />
       </Animated.View>
     </Animated.View>

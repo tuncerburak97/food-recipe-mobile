@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, TabBarHeight } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { strings, useStrings } from '@/i18n';
 import { useGenerations } from '@/lib/queries';
 import { hideToast, showToast, useToast } from '@/store/toast';
 
@@ -17,6 +18,7 @@ export function ToastHost() {
   const toast = useToast();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
   if (!toast) return null;
   return (
     <Animated.View
@@ -50,7 +52,7 @@ export function ToastHost() {
             </Text>
           </Pressable>
         ) : (
-          <Pressable onPress={hideToast} hitSlop={10} accessibilityRole="button" accessibilityLabel="Kapat" style={styles.close}>
+          <Pressable onPress={hideToast} hitSlop={10} accessibilityRole="button" accessibilityLabel={s.common.actions.close} style={styles.close}>
             <Icon name="close" size={18} color={colors.onInk} />
           </Pressable>
         )}
@@ -73,15 +75,16 @@ export function GenerationWatcher() {
     const before = known.current;
     known.current = new Map(jobs.map((j) => [j.id, j.status]));
     if (!before) return; // first load: nothing "just" finished
+    const t = strings().browse.jobs;
     for (const job of jobs) {
       if (before.get(job.id) !== 'pending' || job.status === 'pending') continue;
       if (job.status === 'done' && job.entry_id) {
         client.invalidateQueries({ queryKey: ['recipes'] });
         client.invalidateQueries({ queryKey: ['me'] });
         const id = job.entry_id;
-        showToast({ title: 'Tarifin hazır', message: job.title ?? undefined, action: { label: 'Aç', onPress: () => router.push(`/recipe/${id}`) } }, 8000);
+        showToast({ title: t.ready, message: job.title ?? undefined, action: { label: t.open, onPress: () => router.push(`/recipe/${id}`) } }, 8000);
       } else if (job.status === 'failed') {
-        showToast({ title: 'Tarif hazırlanamadı', message: job.error?.message, action: { label: 'Gör', onPress: () => router.push('/inbox') } }, 8000);
+        showToast({ title: t.failed, message: job.error?.message, action: { label: t.see, onPress: () => router.push('/inbox') } }, 8000);
       }
     }
   }, [jobs, client]);

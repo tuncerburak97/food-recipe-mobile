@@ -14,7 +14,8 @@ import { Tag } from '@/components/ui/tag';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { accessApi, isLimited, openPaywall, usePremium, type LimitKey, type Subscription } from '@/lib/access';
+import { locale, useStrings, type Strings } from '@/i18n';
+import { accessApi, isLimited, openPaywall, setAccess, usePremium, type Subscription } from '@/lib/access';
 import { track } from '@/lib/analytics';
 import { describeError } from '@/lib/api';
 import { ensurePurchases, manageSubscriptionUrl, purchasesBlocked, restore } from '@/lib/purchases';
@@ -23,23 +24,17 @@ import { useSession } from '@/store/session';
 import { showToast } from '@/store/toast';
 
 const PROVIDER_NAMES: Record<string, string> = { apple: 'Apple', google: 'Google' };
-const PLAN_NAMES: Record<string, string> = { monthly: 'Aylık', yearly: 'Yıllık', lifetime: 'Ömür boyu', gift: 'Hediye' };
 /** Today's allowances shown to free users, in this order. */
-const METERS: { key: LimitKey; label: string }[] = [
-  { key: 'recipe_view', label: 'Tarif açma' },
-  { key: 'import', label: 'Videodan tarif' },
-  { key: 'ai_recipe', label: 'Yapay Zeka Şefi tarifi' },
-  { key: 'ai_chat', label: 'Yapay Zeka Şefi’ne soru' },
-];
+const METERS = ['recipe_view', 'import', 'ai_recipe', 'ai_chat'] as const;
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** One line about the subscription: when it renews, ends, or that the trial is running. */
-function subscriptionLine(sub: Subscription): string {
-  if (!sub.expires_at) return 'Süresiz';
-  if (sub.status === 'grace') return 'Ödeme alınamadı. Mağaza tekrar deniyor.';
-  if (sub.period_type === 'trial') return sub.will_renew ? `Ücretsiz deneme ${day(sub.expires_at)} tarihinde biter` : `Deneme ${day(sub.expires_at)} tarihinde sona erer`;
-  return sub.will_renew ? `${day(sub.expires_at)} tarihinde yenilenir` : `${day(sub.expires_at)} tarihinde sona erer`;
+function subscriptionLine(sub: Subscription, t: Strings['account']['membership']): string {
+  if (!sub.expires_at) return t.noEnd;
+  if (sub.status === 'grace') return t.grace;
+  if (sub.period_type === 'trial') return sub.will_renew ? t.trialRenews(day(sub.expires_at)) : t.trialEnds(day(sub.expires_at));
+  return sub.will_renew ? t.renews(day(sub.expires_at)) : t.ends(day(sub.expires_at));
 }
 
 /**
@@ -49,6 +44,9 @@ function subscriptionLine(sub: Subscription): string {
 export default function AccountScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const t = s.account;
+  const { actions, words } = s.common;
   const client = useQueryClient();
   const me = useMe().data;
   const { config, access, on, premium } = usePremium();
@@ -58,43 +56,45 @@ export default function AccountScreen() {
   if (!me) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-        <ScreenHeader title="Hesap ve üyelik" tone="muted" />
-        <LoadingState label="Hesabın yükleniyor" />
+        <ScreenHeader title={t.title} tone="muted" />
+        <LoadingState label={t.loading} />
       </View>
     );
   }
 
   const sub = access?.subscription ?? null;
   const fromStore = premium && sub != null && sub.store !== 'admin' && sub.store !== 'promotional';
-  const signedWith = (me.providers ?? []).map((p) => PROVIDER_NAMES[p] ?? p).join(' ve ');
+  const providers = (me.providers ?? []).map((p) => PROVIDER_NAMES[p] ?? p);
+  const planNames: Record<string, string | undefined> = t.membership.plans;
+  const planName = sub ? planNames[sub.plan] : undefined;
 
   const restorePurchases = async () => {
     if (busy) return;
     if (purchasesBlocked(config) || !access || !(await ensurePurchases(config, access.billing_id))) {
-      Alert.alert('Şu an geri yüklenemiyor', 'Satın alma bu sürümde henüz açık değil.');
+      Alert.alert(s.paywall.restore.unavailableTitle, s.paywall.restore.unavailableMessage);
       return;
     }
     setBusy('restore');
     try {
       const found = await restore(config);
       const next = await accessApi.sync().catch(() => null);
-      if (next) client.setQueryData(['access'], next);
+      if (next) setAccess(client, next);
       client.invalidateQueries({ queryKey: ['me'] });
       track('purchases_restored', { found });
-      if (found) showToast({ title: 'Premium geri yüklendi' });
-      else Alert.alert('Aktif abonelik bulunamadı', 'Bu mağaza hesabıyla alınmış geçerli bir abonelik görünmüyor.');
+      if (found) showToast({ title: s.paywall.restore.done });
+      else Alert.alert(s.paywall.restore.notFoundTitle, s.paywall.restore.notFoundMessage);
     } catch {
-      Alert.alert('Geri yüklenemedi', 'Birazdan tekrar dener misin?');
+      Alert.alert(s.paywall.restore.failedTitle, s.paywall.restore.failedMessage);
     } finally {
       setBusy(null);
     }
   };
 
   const leave = () =>
-    Alert.alert('Çıkış yap', 'Tariflerin hesabında durur; tekrar giriş yaptığında geri gelir. Bu telefon yeni bir misafir hesapla devam eder.', [
-      { text: 'Vazgeç', style: 'cancel' },
+    Alert.alert(actions.signOut, t.manage.signOutMessage, [
+      { text: actions.cancel, style: 'cancel' },
       {
-        text: 'Çıkış yap',
+        text: actions.signOut,
         style: 'destructive',
         onPress: async () => {
           setBusy('out');
@@ -105,20 +105,18 @@ export default function AccountScreen() {
 
   const remove = () =>
     Alert.alert(
-      'Hesabımı sil',
-      `Kayıtlı tariflerin, dolabın, listelerin, pişirme günlüğün ve sesli tariflerin kalıcı olarak silinir. Bu işlem geri alınamaz.${
-        fromStore ? '\n\nAboneliğin kendiliğinden bitmez: ücret alınmaması için mağaza hesabından ayrıca iptal etmelisin.' : ''
-      }`,
+      t.manage.delete,
+      `${t.manage.deleteMessage}${fromStore ? `\n\n${t.manage.deleteStoreNote}` : ''}`,
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: actions.cancel, style: 'cancel' },
         {
-          text: 'Hesabı sil',
+          text: t.manage.deleteConfirm,
           style: 'destructive',
           onPress: () =>
-            Alert.alert('Emin misin?', 'Hesabın ve içindeki her şey şimdi silinecek.', [
-              { text: 'Vazgeç', style: 'cancel' },
+            Alert.alert(t.manage.sureTitle, t.manage.sureMessage, [
+              { text: actions.cancel, style: 'cancel' },
               {
-                text: 'Evet, sil',
+                text: t.manage.sureConfirm,
                 style: 'destructive',
                 onPress: async () => {
                   setBusy('delete');
@@ -137,7 +135,7 @@ export default function AccountScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-      <ScreenHeader title="Hesap ve üyelik" tone="muted" />
+      <ScreenHeader title={t.title} tone="muted" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
         {me.guest ? (
           <Card tone="warm">
@@ -161,22 +159,22 @@ export default function AccountScreen() {
           </Card>
         ) : (
           <View style={styles.identity}>
-            <Avatar name={me.name || me.email || 'Üye'} uri={me.avatarUrl} size={60} />
+            <Avatar name={me.name || me.email || words.member} uri={me.avatarUrl} size={60} />
             <View style={styles.flex}>
               <View style={styles.nameRow}>
                 <Text variant="title2" numberOfLines={1} style={styles.shrink}>
-                  {me.name || 'Üye'}
+                  {me.name || words.member}
                 </Text>
-                {premium ? <Tag label="Premium" tone="accent" /> : null}
+                {premium ? <Tag label={words.premium} tone="accent" /> : null}
               </View>
               {me.email ? (
                 <Text variant="subhead" color="textSecondary" numberOfLines={1}>
                   {me.email}
                 </Text>
               ) : null}
-              {signedWith ? (
+              {providers.length ? (
                 <Text variant="footnote" color="textTertiary">
-                  {signedWith} ile giriş yapıldı
+                  {t.signedInWith(providers)}
                 </Text>
               ) : null}
             </View>
@@ -184,26 +182,26 @@ export default function AccountScreen() {
         )}
 
         {on || premium ? (
-          <ListGroup title="Üyelik">
+          <ListGroup title={t.membership.title}>
             {premium && sub ? (
               <ListRow
                 first
                 icon="sparkles-outline"
-                title={`Premium${PLAN_NAMES[sub.plan] ? ` · ${PLAN_NAMES[sub.plan]}` : ''}`}
-                subtitle={subscriptionLine(sub)}
+                title={`${words.premium}${planName ? ` · ${planName}` : ''}`}
+                subtitle={subscriptionLine(sub, t.membership)}
                 onPress={fromStore ? () => Linking.openURL(manageSubscriptionUrl()) : undefined}
-                value={fromStore ? 'Yönet' : undefined}
+                value={fromStore ? t.membership.manage : undefined}
               />
             ) : (
               <>
                 <ListRow
                   first
                   icon="sparkles-outline"
-                  title="Premium’a geç"
-                  subtitle={config.billing.paywall.subtitle || 'Sınırsız tarif ve video'}
+                  title={s.paywall.goPremium}
+                  subtitle={config.billing.paywall.subtitle || s.paywall.goPremiumHint}
                   onPress={() => openPaywall('settings')}
                 />
-                <ListRow icon="refresh-outline" title="Satın alımları geri yükle" subtitle="Daha önce aldıysan buradan geri getir" onPress={restorePurchases} busy={busy === 'restore'} />
+                <ListRow icon="refresh-outline" title={t.membership.restore} subtitle={t.membership.restoreHint} onPress={restorePurchases} busy={busy === 'restore'} />
               </>
             )}
           </ListGroup>
@@ -211,32 +209,40 @@ export default function AccountScreen() {
 
         {on && !premium && access ? (
           <ListGroup
-            title="Bugünkü hakların"
+            title={t.allowances.title}
             footer={
               me.guest && access.sign_in_limits?.recipe_view != null && access.sign_in_limits.recipe_view !== access.usage.recipe_view?.limit
-                ? `Her gece yenilenir. Giriş yapınca günde ${access.sign_in_limits.recipe_view < 0 ? 'sınırsız' : access.sign_in_limits.recipe_view} tarif açabilirsin.`
-                : 'Her gece yenilenir. Kendi defterindeki tarifler her zaman açıktır.'
+                ? t.allowances.footerSignIn(access.sign_in_limits.recipe_view)
+                : t.allowances.footer
             }>
-            {METERS.filter((m) => access.usage[m.key] != null && isLimited(access.usage[m.key]!)).map((m, i) => {
-              const u = access.usage[m.key]!;
+            {METERS.filter((key) => access.usage[key] != null && isLimited(access.usage[key]!)).map((key, i) => {
+              const u = access.usage[key]!;
               const total = u.total_limit ?? -1;
               // A total is what is left for good; it is said under today's count, or alone without one.
-              const left = total >= 0 ? `Toplam ${Math.max(0, total - (u.total_used ?? 0))} / ${total} hak kaldı` : undefined;
-              return <ListRow key={m.key} first={i === 0} title={m.label} subtitle={u.limit >= 0 ? left : undefined} value={u.limit >= 0 ? `${u.remaining} / ${u.limit} kaldı` : left} />;
+              const left = total >= 0 ? t.allowances.totalLeft(Math.max(0, total - (u.total_used ?? 0)), total) : undefined;
+              return (
+                <ListRow
+                  key={key}
+                  first={i === 0}
+                  title={t.allowances.meters[key]}
+                  subtitle={u.limit >= 0 ? left : undefined}
+                  value={u.limit >= 0 ? t.allowances.left(u.remaining, u.limit) : left}
+                />
+              );
             })}
           </ListGroup>
         ) : null}
 
         {!me.guest ? (
-          <ListGroup title="Hesap">
-            <ListRow first icon="log-out-outline" title="Çıkış yap" subtitle="Tariflerin hesabında durur" onPress={leave} busy={busy === 'out'} />
-            <ListRow icon="trash-outline" title="Hesabımı sil" subtitle="Hesap ve içindeki her şey kalıcı olarak silinir" danger onPress={remove} busy={busy === 'delete'} accessibilityHint="Önce onay ister" />
+          <ListGroup title={t.manage.title}>
+            <ListRow first icon="log-out-outline" title={actions.signOut} subtitle={t.manage.signOutHint} onPress={leave} busy={busy === 'out'} />
+            <ListRow icon="trash-outline" title={t.manage.delete} subtitle={t.manage.deleteHint} danger onPress={remove} busy={busy === 'delete'} accessibilityHint={t.manage.asksFirst} />
           </ListGroup>
         ) : null}
 
         {config.billing.legal.privacy_url ? (
           <Text variant="footnote" color="accentText" align="center" accessibilityRole="link" onPress={() => Linking.openURL(config.billing.legal.privacy_url)}>
-            Gizlilik
+            {t.privacy}
           </Text>
         ) : null}
       </ScrollView>

@@ -4,14 +4,15 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding, TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings, type Strings } from '@/i18n';
 import { capitalize } from '@/lib/format';
 import { shoppingAmount, type ShoppingItem } from '@/lib/kitchen';
 
 /** "Menemen için", "Menemen ve 2 tarif daha için". */
-function recipesLine(item: ShoppingItem): string | null {
+function recipesLine(item: ShoppingItem, t: Strings['kitchen']['shopping']): string | null {
   const [first, ...rest] = item.recipes;
   if (!first) return null;
-  return rest.length ? `${first.title} ve ${rest.length} tarif daha için` : `${first.title} için`;
+  return rest.length ? t.forRecipes(first.title, rest.length) : t.forRecipe(first.title);
 }
 
 interface Props {
@@ -26,8 +27,9 @@ interface Props {
  */
 export function ShoppingRow({ item, onToggle, onRemove }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().kitchen.shopping;
   const name = capitalize(item.name);
-  const detail = [shoppingAmount(item), recipesLine(item)].filter(Boolean).join(' · ');
+  const detail = [shoppingAmount(item), recipesLine(item, t)].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.row}>
@@ -59,7 +61,7 @@ export function ShoppingRow({ item, onToggle, onRemove }: Props) {
         onPress={onRemove}
         hitSlop={4}
         accessibilityRole="button"
-        accessibilityLabel={`${name}, listeden çıkar`}
+        accessibilityLabel={t.removeLabel(name)}
         style={({ pressed }) => [styles.remove, pressed && { backgroundColor: colors.surfaceMuted }]}>
         <Icon name="close" size={18} color={colors.textTertiary} />
       </Pressable>

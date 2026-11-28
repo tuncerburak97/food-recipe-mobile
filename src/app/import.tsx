@@ -6,6 +6,7 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { extractVideoLink, isYouTube, sourceName } from '@/lib/instagram';
 import { registerPush } from '@/lib/push';
@@ -29,6 +30,8 @@ function backToSource(link: string | null) {
 export default function ImportScreen() {
   const { url } = useLocalSearchParams<{ url?: string }>();
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.add.importing;
   const importRecipe = useImportRecipe();
   const [phase, setPhase] = useState<'sending' | 'accepted' | 'failed'>('sending');
   const [pushOn, setPushOn] = useState(true);
@@ -81,22 +84,18 @@ export default function ImportScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {phase === 'sending' ? (
-        <EmptyState icon={source === 'YouTube' ? 'logo-youtube' : 'logo-instagram'} tone="accent" title="Tarif alınıyor" message="Bir saniye…">
+        <EmptyState icon={source === 'YouTube' ? 'logo-youtube' : 'logo-instagram'} tone="accent" title={t.sending} message={t.oneSecond}>
           <ActivityIndicator color={colors.accent} />
         </EmptyState>
       ) : phase === 'accepted' ? (
         <EmptyState
           icon="checkmark"
           tone="accent"
-          title="Alındı, tarif defterine ekleniyor"
-          message={
-            pushOn
-              ? `${source}’a dönebilirsin. Hazır olunca bildirim göndereceğiz.`
-              : `${source}’a dönebilirsin. Hazır olunca Gelenler’de göreceksin.`
-          }>
+          title={t.accepted}
+          message={pushOn ? t.goBackPush(source) : t.goBackInbox(source)}>
           <View style={styles.actions}>
             <Button
-              title={`${source}’a dön`}
+              title={t.backTo(source)}
               icon={source === 'YouTube' ? 'logo-youtube' : 'logo-instagram'}
               onPress={() => {
                 stay.current = true;
@@ -104,21 +103,21 @@ export default function ImportScreen() {
                 backToSource(link);
               }}
             />
-            <Button title="Burada bekle" variant="ghost" onPress={wait} />
+            <Button title={t.waitHere} variant="ghost" onPress={wait} />
           </View>
         </EmptyState>
       ) : (
         <EmptyState icon="alert" tone="danger" title={describeError(error).title} message={describeError(error).message}>
           <View style={styles.actions}>
             <Button
-              title="Tekrar dene"
+              title={s.common.actions.retry}
               icon="refresh"
               onPress={() => {
                 setPhase('sending');
                 send();
               }}
             />
-            <Button title="Elle ekle" variant="ghost" onPress={() => router.replace(`/add?url=${encodeURIComponent(link ?? '')}&shared=1`)} />
+            <Button title={t.addByHand} variant="ghost" onPress={() => router.replace(`/add?url=${encodeURIComponent(link ?? '')}&shared=1`)} />
           </View>
         </EmptyState>
       )}

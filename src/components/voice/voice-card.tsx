@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { tellerTitle } from '@/lib/voice-recipe';
 
 import { useVoicePlayer } from './use-voice-player';
@@ -25,6 +26,7 @@ interface Props {
  */
 export function VoiceCard({ teller, subtitle, durationSec, waveform, load }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().voiceRecipe.card;
   const p = useVoicePlayer(load);
   const duration = p.duration > 0 ? p.duration : (durationSec ?? 0);
 
@@ -54,7 +56,7 @@ export function VoiceCard({ teller, subtitle, durationSec, waveform, load }: Pro
       />
       {p.failed ? (
         <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">
-          Kayıt şu an çalınamadı. Bağlantını kontrol edip tekrar dene.
+          {t.playFailed}
         </Text>
       ) : null}
     </View>

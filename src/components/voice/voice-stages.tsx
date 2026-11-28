@@ -4,6 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 export type StageState = 'todo' | 'active' | 'done' | 'failed';
 
@@ -21,6 +22,7 @@ const MARK = 28;
  */
 export function VoiceStages({ stages }: { stages: Stage[] }) {
   const { colors } = useTheme();
+  const states = useStrings().voiceRecipe.process.states;
   return (
     <View style={styles.list}>
       {stages.map((s, i) => (
@@ -28,7 +30,7 @@ export function VoiceStages({ stages }: { stages: Stage[] }) {
           key={s.label}
           style={styles.row}
           accessible
-          accessibilityLabel={`${s.label}: ${{ todo: 'sırada', active: 'şimdi', done: 'tamam', failed: 'olmadı' }[s.state]}`}>
+          accessibilityLabel={`${s.label}: ${states[s.state]}`}>
           <View style={styles.markColumn}>
             <Mark index={i} state={s.state} />
             {i < stages.length - 1 ? (

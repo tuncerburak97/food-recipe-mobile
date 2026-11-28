@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 import { Chip } from '@/components/ui/chip';
 import { CATEGORIES } from '@/constants/categories';
 import { ScreenPadding } from '@/constants/theme';
+import { useStrings } from '@/i18n';
 import type { Category, CategoryCount } from '@/lib/types';
 
 interface Props {
@@ -38,20 +39,21 @@ function revealChip(scroll: ScrollViewInstance | null, chip: Frame | undefined, 
  * category tile on Home) the row scrolls just enough to show it.
  */
 export function CategoryChips({ value, onChange, counts, total }: Props) {
+  const s = useStrings();
   const scroll = useRef<ScrollViewInstance>(null);
   const frames = useRef<Partial<Record<Key, Frame>>>({});
   const view = useRef<Viewport>({ offset: 0, width: 0, content: 0 });
 
   let list: Item[] = CATEGORIES;
   if (counts) {
-    list = counts.map((c) => ({ value: c.category, label: CATEGORIES.find((x) => x.value === c.category)?.label ?? 'Diğer', count: c.count }));
+    list = counts.map((c) => ({ value: c.category, label: CATEGORIES.find((x) => x.value === c.category)?.label ?? s.common.category.other, count: c.count }));
     // Keep the selected category visible even if it has no recipes (e.g. opened from a link).
     if (value !== 'all' && !list.some((c) => c.value === value)) {
       const meta = CATEGORIES.find((c) => c.value === value);
       if (meta) list = [...list, { ...meta, count: 0 }];
     }
   }
-  const items: Item[] = [{ value: 'all', label: 'Tümü', count: total }, ...list];
+  const items: Item[] = [{ value: 'all', label: s.browse.search.allCategories, count: total }, ...list];
 
   useEffect(() => {
     revealChip(scroll.current, frames.current[value], view.current, true);

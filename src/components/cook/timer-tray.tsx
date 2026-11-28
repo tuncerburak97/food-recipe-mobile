@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, ScreenPadding } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { formatClock, remaining, useNow, useTimers } from '@/store/timers';
 
 /**
@@ -12,6 +13,7 @@ import { formatClock, remaining, useNow, useTimers } from '@/store/timers';
  */
 export function TimerTray({ entryId, currentStep, onOpen }: { entryId: string; currentStep?: number; onOpen: (stepOrder: number) => void }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const timers = useTimers().filter((t) => t.entryId === entryId && t.stepOrder !== currentStep && t.status !== 'done');
   const now = useNow(timers.some((t) => t.status === 'running'));
   if (!timers.length) return null;
@@ -27,12 +29,12 @@ export function TimerTray({ entryId, currentStep, onOpen }: { entryId: string; c
             onPress={() => onOpen(t.stepOrder)}
             hitSlop={4}
             accessibilityRole="button"
-            accessibilityLabel={`Adım ${t.stepOrder} zamanlayıcısı, ${clock} kaldı${paused ? ', duraklatıldı' : ''}`}
-            accessibilityHint="Adımı açar"
+            accessibilityLabel={s.cook.timer.trayA11y(t.stepOrder, clock, paused)}
+            accessibilityHint={s.cook.timer.trayHint}
             style={({ pressed }) => [styles.chip, { backgroundColor: colors.surfaceMuted, opacity: pressed ? 0.7 : 1 }]}>
             <Icon name={paused ? 'pause-outline' : 'timer-outline'} size={16} color={colors.text} />
             <Text variant="subhead" color="textSecondary">
-              Adım {t.stepOrder}
+              {s.cook.step(t.stepOrder)}
             </Text>
             <Text variant="headline" weight="700" color={paused ? 'textSecondary' : 'text'} style={styles.clock}>
               {clock}

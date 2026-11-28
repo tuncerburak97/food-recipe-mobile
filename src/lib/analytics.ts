@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useDebounced } from '@/hooks/use-debounced';
+import { lower } from '@/i18n';
 import { request } from '@/lib/api';
 import { mixpanelIdentify, mixpanelProfile, mixpanelReset, mixpanelTrack, type Properties } from '@/lib/mixpanel';
 import type { AppUser, RecipeEntry } from '@/lib/types';
@@ -179,7 +180,7 @@ type SearchPlace = 'all_recipes' | 'my_recipes' | 'creators';
  * `filters` are sent along as they are at that moment.
  */
 export function useSearchTracking(query: string, place: SearchPlace, filters?: Properties) {
-  const words = useDebounced(query.trim().toLocaleLowerCase('tr'), 1000);
+  const words = useDebounced(lower(query.trim()), 1000);
   const counted = useRef('');
   useEffect(() => {
     if (words.length < 2) {

@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 
+import { getLang, stringsFor, useLang, type Lang } from '@/i18n';
 import { ApiError, onLimitReached, request } from '@/lib/api';
 import { useSession } from '@/store/session';
 
@@ -212,139 +213,159 @@ export function limitDetails(err: unknown): LimitDetails | null {
   return typeof d.feature === 'string' ? (d as LimitDetails) : null;
 }
 
+/** The app's own config in one language, with every text from the dictionary. */
+function buildDefaultConfig(lang: Lang): AppConfig {
+  const s = stringsFor(lang);
+  const d = s.paywall.defaults;
+  const n = s.account.notifications.defaults;
+  const { actions } = s.common;
+  return {
+    billing: {
+      enabled: false,
+      entitlement: 'premium',
+      offering: '',
+      plans: [],
+      paywall: {
+        title: d.title,
+        subtitle: '',
+        benefits: [],
+        cta: d.cta,
+        cta_trial: d.ctaTrial,
+        trust: '',
+        savings_badge: '',
+        trial_steps: [],
+        trial_note: '',
+        free_cta: d.freeCta,
+        later_cta: d.laterCta,
+        hard: [],
+        plans_cta: d.plansCta,
+        footnote: '',
+        placements: {},
+      },
+      nudges: {
+        usage_meter_below: 0,
+        sign_in_after_saves: 0,
+        paywall_after_onboarding: false,
+        home_banner_after_days: 0,
+        home_banner_title: '',
+        home_banner_text: '',
+        ask_notifications_after_recipes: 0,
+      },
+      notifications: {
+        title: n.title,
+        text: n.text,
+        points: [],
+        cta: n.cta,
+        later: actions.notNow,
+        offers_label: n.offersLabel,
+        offers_hint: n.offersHint,
+      },
+      onboarding: {
+        demo: {
+          enabled: true,
+          title: d.demo.title,
+          subtitle: d.demo.subtitle,
+          cta: d.demo.cta,
+          skip: d.demo.skip,
+          done_cta: d.demo.doneCta,
+          samples: [],
+        },
+        welcome: {
+          enabled: true,
+          pages: [
+            { art: 'video', kicker: d.welcome.video.kicker, title: d.welcome.video.title, text: '', steps: d.welcome.video.steps },
+            { art: 'chef', ...d.welcome.chef },
+            { art: 'pantry', ...d.welcome.pantry },
+          ],
+          cta: d.welcome.cta,
+          next: actions.next,
+          skip: actions.skip,
+        },
+      },
+      account: {
+        title: s.account.signIn.defaults.title,
+        subtitle: s.account.signIn.defaults.subtitle,
+        reasons: [],
+        sharing_needs_sign_in: false,
+      },
+      legal: { terms_url: '', privacy_url: '' },
+    },
+    purchases: { ios_api_key: '', android_api_key: '' },
+    auth: { apple: false, google: null },
+    share: { base_url: '' },
+  };
+}
+
+// One object per language, so a screen that has no answer from the server yet gets the same
+// object on every render.
+const defaultConfigs: Partial<Record<Lang, AppConfig>> = {};
+
 /**
  * What the app assumes before the server answered, or when it is a server from before Premium:
- * nothing is limited and nothing is sold.
+ * nothing is limited and nothing is sold. Its texts are the app's own, in the app's language
+ * (or in `lang`); never keep the result in a module-level constant.
  */
-export const FALLBACK_CONFIG: AppConfig = {
-  billing: {
-    enabled: false,
-    entitlement: 'premium',
-    offering: '',
-    plans: [],
-    paywall: {
-      title: 'Tarif Defteri Premium',
-      subtitle: '',
-      benefits: [],
-      cta: 'Premium’a geç',
-      cta_trial: '{days} gün ücretsiz dene',
-      trust: '',
-      savings_badge: '',
-      trial_steps: [],
-      trial_note: '',
-      free_cta: 'Ücretsiz devam et',
-      later_cta: 'Şimdilik kalsın',
-      hard: [],
-      plans_cta: 'Tüm planları gör',
-      footnote: '',
-      placements: {},
-    },
-    nudges: {
-      usage_meter_below: 0,
-      sign_in_after_saves: 0,
-      paywall_after_onboarding: false,
-      home_banner_after_days: 0,
-      home_banner_title: '',
-      home_banner_text: '',
-      ask_notifications_after_recipes: 0,
-    },
-    notifications: {
-      title: 'Tarifin hazır olunca haber verelim',
-      text: 'Bildirimleri aç; videodan çevirdiğin tarif hazır olduğunda ve pişirirken süre dolduğunda haberin olsun.',
-      points: [],
-      cta: 'Bildirimleri aç',
-      later: 'Şimdi değil',
-      offers_label: 'Hatırlatmalar ve teklifler',
-      offers_hint: 'Arada bir tarif fikri ve sana özel teklifler.',
-    },
-    onboarding: {
-      demo: {
-        enabled: true,
-        title: 'Şimdi sihri kendin gör',
-        subtitle: 'Instagram’dan ya da YouTube’dan bir yemek videosu seç. Malzemeleri ve adımlarıyla tarife dönüşmesini izle.',
-        cta: 'Bu videoyu tarife çevir',
-        skip: 'Şimdilik geç',
-        done_cta: 'Harika, mutfağımı hazırla',
-        samples: [],
-      },
-      welcome: {
-        enabled: true,
-        pages: [
-          {
-            art: 'video',
-            kicker: 'Instagram’dan tarife',
-            title: 'Beğendiğin videoyu tarife çevir',
-            text: '',
-            steps: [
-              'Instagram’da videonun paylaş simgesine dokun, “Bağlantıyı kopyala”yı seç.',
-              'Tarif Defteri’ne dön ve ana sayfadaki “Yapıştır”a dokun.',
-              'Malzemeler ve adımlar hazır. Adım adım pişir.',
-            ],
-          },
-          {
-            art: 'chef',
-            kicker: 'Sevdiğin şefler',
-            title: 'En sevdiğin şeflere ulaş',
-            text: 'Yapay Zeka Şefi’ne şefin adını yaz; tariflerini önüne getirsin, beğendiğini defterine ekle.',
-          },
-          {
-            art: 'pantry',
-            kicker: 'Malzemeden tarife',
-            title: 'Malzemeyi söyle, tarifini yapalım',
-            text: 'Evde ne varsa yaz ya da sesle söyle. Yapay Zeka Şefi sana uygun bir tarif yazsın.',
-          },
-        ],
-        cta: 'Başlayalım',
-        next: 'Devam',
-        skip: 'Atla',
-      },
-    },
-    account: {
-      title: 'Defterin seninle gelsin',
-      subtitle: 'Giriş yap, tariflerin kaybolmasın ve her cihazında aynı defter açılsın.',
-      reasons: [],
-      sharing_needs_sign_in: false,
-    },
-    legal: { terms_url: '', privacy_url: '' },
-  },
-  purchases: { ios_api_key: '', android_api_key: '' },
-  auth: { apple: false, google: null },
-  share: { base_url: '' },
-};
+export function defaultConfig(lang: Lang = getLang()): AppConfig {
+  let config = defaultConfigs[lang];
+  if (!config) {
+    config = buildDefaultConfig(lang);
+    defaultConfigs[lang] = config;
+  }
+  return config;
+}
+
+/**
+ * The query keys of what the server words in the language the app asks in (`Accept-Language`):
+ * each language has its own answer, so an answer in Turkish is not kept after a switch to English.
+ * Invalidate with the short key (`['access']`, which reaches every language); read with these and
+ * write with `setAccess`.
+ */
+export const configKey = (lang: Lang = getLang()) => ['app-config', lang] as const;
+export const accessKey = (lang: Lang = getLang()) => ['access', lang] as const;
+
+/** Puts a newer answer (after a purchase or a restore) in place of the cached one. */
+export function setAccess(client: QueryClient, access: Access) {
+  const key = accessKey();
+  client.setQueryData(key, access);
+  // A copy in the other language is out of date now: it is asked for again when it is needed.
+  client.removeQueries({ queryKey: ['access'], predicate: (q) => q.queryKey[1] !== key[1] });
+}
 
 export const accessApi = {
-  async config(): Promise<AppConfig> {
+  /** `lang`: the language the app asks in, which is also the language of what the answer leaves out. */
+  async config(lang: Lang = getLang()): Promise<AppConfig> {
+    const fallback = defaultConfig(lang);
     const c = await request<AppConfig>('/api/v1/app/config', { method: 'GET' }, 15_000);
     // Lists and maps the server may leave out are filled, so screens never check for them.
-    const b = c.billing ?? FALLBACK_CONFIG.billing;
+    const b = c.billing ?? fallback.billing;
     return {
-      ...FALLBACK_CONFIG,
+      ...fallback,
       ...c,
       billing: {
-        ...FALLBACK_CONFIG.billing,
+        ...fallback.billing,
         ...b,
         plans: b.plans ?? [],
         paywall: {
-          ...FALLBACK_CONFIG.billing.paywall,
+          ...fallback.billing.paywall,
           ...b.paywall,
           benefits: b.paywall?.benefits ?? [],
           trial_steps: b.paywall?.trial_steps ?? [],
           hard: b.paywall?.hard ?? [],
           placements: b.paywall?.placements ?? {},
         },
-        nudges: { ...FALLBACK_CONFIG.billing.nudges, ...b.nudges },
-        notifications: { ...FALLBACK_CONFIG.billing.notifications, ...b.notifications, points: b.notifications?.points ?? [] },
+        nudges: { ...fallback.billing.nudges, ...b.nudges },
+        notifications: { ...fallback.billing.notifications, ...b.notifications, points: b.notifications?.points ?? [] },
         onboarding: {
-          demo: { ...FALLBACK_CONFIG.billing.onboarding.demo, ...b.onboarding?.demo, samples: b.onboarding?.demo?.samples ?? [] },
+          demo: { ...fallback.billing.onboarding.demo, ...b.onboarding?.demo, samples: b.onboarding?.demo?.samples ?? [] },
           // A server from before the welcome, or one that sent no pages: the app's own.
           welcome: {
-            ...FALLBACK_CONFIG.billing.onboarding.welcome,
+            ...fallback.billing.onboarding.welcome,
             ...b.onboarding?.welcome,
-            pages: b.onboarding?.welcome?.pages?.length ? b.onboarding.welcome.pages : FALLBACK_CONFIG.billing.onboarding.welcome.pages,
+            pages: b.onboarding?.welcome?.pages?.length ? b.onboarding.welcome.pages : fallback.billing.onboarding.welcome.pages,
           },
         },
-        account: { ...FALLBACK_CONFIG.billing.account, ...b.account, reasons: b.account?.reasons ?? [] },
-        legal: { ...FALLBACK_CONFIG.billing.legal, ...b.legal },
+        account: { ...fallback.billing.account, ...b.account, reasons: b.account?.reasons ?? [] },
+        legal: { ...fallback.billing.legal, ...b.legal },
       },
     };
   },
@@ -376,26 +397,54 @@ export async function syncUntilPremium(): Promise<Access | null> {
   return last;
 }
 
+// What a query shows while the answer in another language loads: the last answer.
+const lastConfig = (previous: AppConfig | undefined) => previous;
+
+const wordless = new WeakMap<Access, Access>();
+/** An answer without the words the server wrote in it; the same object each time it is asked for. */
+function withoutWords(access: Access): Access {
+  let copy = wordless.get(access);
+  if (!copy) {
+    copy = { ...access, moment: undefined };
+    wordless.set(access, copy);
+  }
+  return copy;
+}
+
 /** The server's settings for Premium and accounts. Falls back to "nothing sold" until it is known. */
 export function useAppConfig(): AppConfig {
+  const lang = useLang();
   const query = useQuery({
-    queryKey: ['app-config'],
-    queryFn: accessApi.config,
+    queryKey: configKey(lang),
+    queryFn: () => accessApi.config(lang),
     staleTime: 5 * 60_000,
+    // After a change of language the last answer stays up while the new one loads, so what is
+    // sold does not blink off; if the new one fails, the app's own texts in the new language do.
+    placeholderData: lastConfig,
     // A server from before Premium answers 404: keep the fallback and do not ask again and again.
     retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
   });
-  return query.data ?? FALLBACK_CONFIG;
+  return query.data ?? defaultConfig(lang);
 }
 
 /** The user's tier, subscription and what is left of today's allowances. */
 export function useAccess() {
   const { status } = useSession();
+  // The answer can carry the server's words for this user (`moment`), so each language has its own.
+  const lang = useLang();
+  const client = useQueryClient();
   return useQuery({
-    queryKey: ['access'],
+    queryKey: accessKey(lang),
     queryFn: accessApi.access,
     enabled: status === 'ready',
     staleTime: 15_000,
+    // The tier and the allowances do not depend on the language: while the answer in a new language
+    // loads, the last one stays up, without its words. Only an answer that is still cached counts:
+    // a sign-out empties the cache, and nothing of the account before may come back.
+    placeholderData: (previous, query) => {
+      const cached: unknown = query && client.getQueryCache().get(query.queryHash);
+      return previous && query && cached === query ? withoutWords(previous) : undefined;
+    },
     retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
   });
 }

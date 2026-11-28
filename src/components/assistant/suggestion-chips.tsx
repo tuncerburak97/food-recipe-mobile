@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 
 interface Props {
@@ -13,13 +14,14 @@ interface Props {
 }
 
 /** "SIK SORULANLAR": ready-made questions as full-width rows in one card; tapping one sends it (the send gives the haptic). */
-export function StarterQuestions({ items, onPick, disabled, title = 'Sık sorulanlar' }: Props & { title?: string }) {
+export function StarterQuestions({ items, onPick, disabled, title }: Props & { title?: string }) {
   const { colors } = useTheme();
+  const t = useStrings().assistant.starters;
   if (items.length === 0) return null;
   return (
     <View style={styles.group}>
       <Text variant="overline" color="textTertiary" accessibilityRole="header" style={styles.title}>
-        {upperTr(title)}
+        {upperTr(title ?? t.title)}
       </Text>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.5 : 1 }]}>
         {items.map((q, i) => (
@@ -29,7 +31,7 @@ export function StarterQuestions({ items, onPick, disabled, title = 'Sık sorula
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel={q}
-            accessibilityHint="Bu soruyu asistana gönderir"
+            accessibilityHint={t.sendsHint}
             style={({ pressed }) => [
               styles.row,
               i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -49,6 +51,7 @@ export function StarterQuestions({ items, onPick, disabled, title = 'Sık sorula
 /** Follow-up questions under an answer, as wrapping pills; tapping one sends it. */
 export function SuggestionChips({ items, onPick, disabled }: Props) {
   const { colors } = useTheme();
+  const t = useStrings().assistant.starters;
   if (items.length === 0) return null;
   return (
     <View style={styles.wrap}>
@@ -60,7 +63,7 @@ export function SuggestionChips({ items, onPick, disabled }: Props) {
           hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={q}
-          accessibilityHint="Bu soruyu asistana gönderir"
+          accessibilityHint={t.sendsHint}
           style={({ pressed }) => [
             styles.chip,
             { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceMuted : colors.surface, opacity: disabled ? 0.5 : 1 },

@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { ratingLabel } from '@/lib/journal';
 import type { RecipeEntry } from '@/lib/types';
 
@@ -24,6 +25,7 @@ export function CookJournalForm({ entry }: { entry: RecipeEntry }) {
   const key = useDraftKey(entry.id);
   const draft = useJournalDraft(key);
   const [writing, setWriting] = useState(false);
+  const s = useStrings();
   const saving = draft.status === 'saving';
 
   if (draft.status === 'saved') return <Saved rating={ratingLabel(draft.rating)} note={draft.note.trim()} photoUri={draft.photo?.uri} />;
@@ -32,10 +34,10 @@ export function CookJournalForm({ entry }: { entry: RecipeEntry }) {
     <View style={styles.block}>
       <View style={styles.head}>
         <Text variant="title2" accessibilityRole="header">
-          Nasıl oldu?
+          {s.journal.form.howWasIt}
         </Text>
         <Text variant="subhead" color="textSecondary">
-          İstersen kısa bir not bırak. Tarifi bir dahaki açışında en üstte durur.
+          {s.journal.form.hint}
         </Text>
       </View>
 
@@ -48,10 +50,10 @@ export function CookJournalForm({ entry }: { entry: RecipeEntry }) {
 
       <NoteSheet
         visible={writing}
-        title={draft.note.trim() ? 'Notu düzenle' : 'Not ekle'}
+        title={draft.note.trim() ? s.journal.editNote : s.journal.addNote}
         subtitle={entry.recipe.title}
         initialNote={draft.note}
-        submitLabel="Tamam"
+        submitLabel={s.common.actions.ok}
         onSubmit={({ note }) => {
           updateDraft(key, { note });
           setWriting(false);
@@ -65,13 +67,14 @@ export function CookJournalForm({ entry }: { entry: RecipeEntry }) {
 /** Looks like a field; opens the note page, where the keyboard has room. */
 function NoteButton({ note, onPress, disabled }: { note: string; onPress: () => void; disabled?: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={note ? `Bir dahaki sefere: ${note}` : 'Bir dahaki sefere için not ekle'}
-      accessibilityHint={note ? 'Notu düzenler' : undefined}
+      accessibilityLabel={note ? s.journal.form.nextTimeNote(note) : s.journal.form.addNextTimeA11y}
+      accessibilityHint={note ? s.journal.form.editNoteHint : undefined}
       style={({ pressed }) => [
         styles.note,
         { backgroundColor: pressed ? colors.border : colors.surfaceMuted, opacity: disabled ? 0.5 : 1 },
@@ -82,16 +85,16 @@ function NoteButton({ note, onPress, disabled }: { note: string; onPress: () => 
             {note}
           </Text>
           <Text variant="footnote" weight="600" color="accentText">
-            Düzenle
+            {s.common.actions.edit}
           </Text>
         </>
       ) : (
         <>
           <Text variant="callout" weight="600" color="textSecondary">
-            Bir dahaki sefere…
+            {s.journal.form.nextTimeEmpty}
           </Text>
           <Text variant="footnote" color="textTertiary" numberOfLines={2}>
-            Örneğin: tuzu az koy, 5 dk fazla pişir
+            {s.journal.form.example}
           </Text>
         </>
       )}
@@ -102,19 +105,20 @@ function NoteButton({ note, onPress, disabled }: { note: string; onPress: () => 
 /** The confirmation after saving: what was kept, where it will show up. */
 function Saved({ rating, note, photoUri }: { rating?: string; note: string; photoUri?: string }) {
   const { colors } = useTheme();
+  const s = useStrings();
   const detail = [rating, note].filter(Boolean).join(' · ');
   return (
     <Animated.View
       entering={FadeIn.duration(240)}
       accessible
       accessibilityLiveRegion="polite"
-      accessibilityLabel={['Günlüğe kaydedildi', detail].filter(Boolean).join('. ')}
+      accessibilityLabel={[s.journal.form.saved, detail].filter(Boolean).join('. ')}
       style={[styles.saved, { backgroundColor: colors.surfaceMuted }]}>
       <Icon name="checkmark-circle" size={22} color={colors.success} />
       <View style={styles.savedTexts}>
-        <Text variant="headline">Günlüğe kaydedildi</Text>
+        <Text variant="headline">{s.journal.form.saved}</Text>
         <Text variant="subhead" color="textSecondary" numberOfLines={2}>
-          {detail || 'Pişirdiklerim’de görebilirsin.'}
+          {detail || s.journal.form.savedWhere}
         </Text>
       </View>
       {photoUri ? <Image source={photoUri} style={styles.savedPhoto} contentFit="cover" /> : null}

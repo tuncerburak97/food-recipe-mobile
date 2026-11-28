@@ -8,6 +8,7 @@ import { Chip, ChipWrap } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { useStrings } from '@/i18n';
 import { PANTRY_PICKS } from '@/lib/chef';
 import { searchKey, upperTr } from '@/lib/format';
 import { pantryItems, usePantry } from '@/lib/kitchen';
@@ -36,6 +37,7 @@ interface Props {
  */
 export function IngredientsStep({ items, draft, setDraft, onChange }: Props) {
   const { pantry: fromPantry } = useLocalSearchParams<{ pantry?: string }>();
+  const t = useStrings().chef.ingredients;
   const pantryNames = pantryItems(usePantry().data).map((p) => p.name);
   const keys = new Set(items.map(searchKey));
   const notAdded = pantryNames.filter((n) => !keys.has(searchKey(n)));
@@ -69,26 +71,26 @@ export function IngredientsStep({ items, draft, setDraft, onChange }: Props) {
   return (
     <View style={styles.wrap}>
       <TextField
-        accessibilityLabel="Malzeme yaz"
+        accessibilityLabel={t.inputLabel}
         value={draft}
         onChangeText={setDraft}
         onSubmitEditing={add}
         submitBehavior="submit"
-        placeholder="ör. tavuk, kabak, yoğurt"
+        placeholder={t.placeholder}
         autoCorrect={false}
         returnKeyType="done"
-        help="Birden fazlasını virgülle ayırarak yazabilirsin."
-        trailing={<IconButton icon="add" label="Malzemeyi ekle" tone="accent" size={40} disabled={!canAdd} onPress={add} />}
+        help={t.help}
+        trailing={<IconButton icon="add" label={t.add} tone="accent" size={40} disabled={!canAdd} onPress={add} />}
       />
 
       {pantryNames.length > 0 ? (
         <Button
-          title={notAdded.length > 0 ? `Dolabımdan ekle · ${notAdded.length}` : 'Dolabındakiler eklendi'}
+          title={notAdded.length > 0 ? t.fromPantry(notAdded.length) : t.pantryAdded}
           icon="file-tray-stacked-outline"
           variant="secondary"
           size="md"
           disabled={notAdded.length === 0 || items.length >= 30}
-          accessibilityHint="Dolabım’daki malzemeleri listeye ekler"
+          accessibilityHint={t.pantryHint}
           onPress={addPantry}
           style={styles.pantry}
         />
@@ -96,7 +98,7 @@ export function IngredientsStep({ items, draft, setDraft, onChange }: Props) {
 
       <View style={styles.group}>
         <Text variant="overline" color="textTertiary" style={styles.overline}>
-          {upperTr('Hızlı seç')}
+          {upperTr(t.quickPick)}
         </Text>
         {/* Picking only changes a chip's fill, never its size or position, so the next tap lands where the eye is. */}
         <ChipWrap>
@@ -109,7 +111,7 @@ export function IngredientsStep({ items, draft, setDraft, onChange }: Props) {
       {typed.length > 0 ? (
         <View style={styles.group}>
           <Text variant="overline" color="textTertiary" style={styles.overline}>
-            {upperTr(`Eklediklerin · ${typed.length}`)}
+            {upperTr(t.yours(typed.length))}
           </Text>
           <ChipWrap>
             {typed.map((name) => (

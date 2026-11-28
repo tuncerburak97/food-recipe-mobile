@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import { upperTr } from '@/lib/format';
 import { cookedLine, photoSource, ratingLabel, useJournalSummary } from '@/lib/journal';
 import type { RecipeEntry } from '@/lib/types';
@@ -17,6 +18,7 @@ import type { RecipeEntry } from '@/lib/types';
  */
 export function JournalNote({ entry }: { entry: RecipeEntry }) {
   const { colors } = useTheme();
+  const t = useStrings().recipe.journal;
   const summary = useJournalSummary(entry.id).data;
   if (!summary || summary.count === 0 || !summary.lastCookedAt) return null;
 
@@ -30,15 +32,15 @@ export function JournalNote({ entry }: { entry: RecipeEntry }) {
       <Pressable
         onPress={() => router.push({ pathname: '/journal', params: { entryId: entry.id } })}
         accessibilityRole="button"
-        accessibilityLabel={[note ? `Bir dahaki sefere: ${note}` : null, line, !note && verdict ? `Son seferinde: ${verdict}` : null].filter(Boolean).join('. ')}
-        accessibilityHint="Bu tarifi pişirdiğin zamanları açar"
+        accessibilityLabel={[note ? t.nextTimeNote(note) : null, line, !note && verdict ? t.lastTime(verdict) : null].filter(Boolean).join('. ')}
+        accessibilityHint={t.hint}
         style={({ pressed }) => [styles.card, { backgroundColor: colors.peachSoft, borderColor: colors.peach, opacity: pressed ? 0.85 : 1 }]}>
         {photo ? <Image source={photoSource(photo.url)} style={[styles.photo, { backgroundColor: colors.peach }]} contentFit="cover" transition={150} /> : null}
         <View style={styles.texts}>
           {note ? (
             <>
               <Text variant="overline" color="textTertiary">
-                {upperTr('Bir dahaki sefere')}
+                {upperTr(t.nextTime)}
               </Text>
               <Text variant="body" numberOfLines={4}>
                 {note}
@@ -52,7 +54,7 @@ export function JournalNote({ entry }: { entry: RecipeEntry }) {
               <Text variant="headline">{line}</Text>
               {verdict ? (
                 <Text variant="footnote" color="textSecondary">
-                  Son seferinde: {verdict}
+                  {t.lastTime(verdict)}
                 </Text>
               ) : null}
             </>

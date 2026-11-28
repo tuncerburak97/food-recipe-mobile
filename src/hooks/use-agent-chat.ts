@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useSyncExternalStore } from 'react';
 
+import { strings } from '@/i18n';
 import { ApiError, describeError } from '@/lib/api';
 import { streamAgent } from '@/lib/agent/stream';
 import { startAdapt } from '@/lib/agent/tasks';
@@ -251,7 +252,7 @@ export function useAgentChat() {
         set([
           ...base,
           user,
-          { id: newId(), role: 'assistant', steps: [], blocks: [], streaming: false, text: 'Bu videonun tarifini çıkarıyorum, ekleme ekranını açıyorum.', action: go },
+          { id: newId(), role: 'assistant', steps: [], blocks: [], streaming: false, text: strings().agent.openingAdd, action: go },
         ]);
         setTimeout(() => {
           if (runSeq === turnSeq) openScreen(go);

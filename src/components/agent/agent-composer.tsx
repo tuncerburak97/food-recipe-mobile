@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { Fonts } from '@/constants/theme';
 import type { DictationMode, DictationPhase } from '@/hooks/use-dictation';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 
 interface Props {
   value: string;
@@ -35,6 +36,8 @@ function LevelRing({ level }: { level: number }) {
  */
 export function AgentComposer({ value, onChangeText, onSend, busy, onStop, voice, autoFocus }: Props) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.agent.composer;
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const listening = voice.phase !== 'idle';
@@ -55,10 +58,10 @@ export function AgentComposer({ value, onChangeText, onSend, busy, onStop, voice
     const transcribing = voice.phase === 'transcribing';
     return (
       <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)} style={[styles.box, styles.voiceBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.accent }]}>
-        <IconButton icon="close" label="Vazgeç" tone="surface" size={40} onPress={voice.cancel} />
+        <IconButton icon="close" label={s.common.actions.cancel} tone="surface" size={40} onPress={voice.cancel} />
         <View style={styles.heard} accessibilityLiveRegion="polite">
           <Text variant="callout" color={voice.partial ? 'text' : 'textTertiary'} numberOfLines={2}>
-            {transcribing ? 'Yazıya çeviriyorum…' : voice.partial || 'Dinliyorum… ne aradığını söyle'}
+            {transcribing ? t.transcribing : voice.partial || t.listening}
           </Text>
         </View>
         <View style={styles.micWrap}>
@@ -66,7 +69,7 @@ export function AgentComposer({ value, onChangeText, onSend, busy, onStop, voice
           {transcribing ? (
             <ActivityIndicator color={colors.accent} style={styles.busy} />
           ) : (
-            <IconButton icon="checkmark" label="Bitti, gönder" tone="accent" size={40} onPress={voice.stop} />
+            <IconButton icon="checkmark" label={t.doneSend} tone="accent" size={40} onPress={voice.stop} />
           )}
         </View>
       </Animated.View>
@@ -79,7 +82,7 @@ export function AgentComposer({ value, onChangeText, onSend, busy, onStop, voice
         ref={input}
         value={value}
         onChangeText={onChangeText}
-        placeholder="Tarif, malzeme ya da hesap sor…"
+        placeholder={t.placeholder}
         placeholderTextColor={colors.textTertiary}
         selectionColor={colors.accent}
         multiline
@@ -102,14 +105,14 @@ export function AgentComposer({ value, onChangeText, onSend, busy, onStop, voice
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[styles.input, { color: colors.text }]}
-        accessibilityLabel="Yapay Zeka Şefi’ne mesaj"
+        accessibilityLabel={t.label}
       />
       {busy ? (
-        <IconButton icon="stop" label="Durdur" tone="muted" size={40} onPress={onStop} style={{ backgroundColor: colors.surface }} />
+        <IconButton icon="stop" label={s.common.actions.stop} tone="muted" size={40} onPress={onStop} style={{ backgroundColor: colors.surface }} />
       ) : canSend || voice.mode === 'none' ? (
-        <IconButton icon="arrow-up" label="Gönder" tone="accent" size={40} disabled={!canSend} onPress={onSend} />
+        <IconButton icon="arrow-up" label={s.common.actions.send} tone="accent" size={40} disabled={!canSend} onPress={onSend} />
       ) : (
-        <IconButton icon="mic" label="Sesle sor" tone="accent" size={40} onPress={voice.start} />
+        <IconButton icon="mic" label={t.askByVoice} tone="accent" size={40} onPress={voice.start} />
       )}
     </View>
   );

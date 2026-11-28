@@ -15,6 +15,7 @@ import { TellerStep } from '@/components/voice/teller-step';
 import { useVoiceRecorder } from '@/components/voice/use-voice-recorder';
 import { VoiceCard } from '@/components/voice/voice-card';
 import type { Stage, StageState } from '@/components/voice/voice-stages';
+import { useStrings } from '@/i18n';
 import { useLimitGate } from '@/lib/access';
 import { ApiError } from '@/lib/api';
 import {
@@ -33,7 +34,6 @@ import { showToast } from '@/store/toast';
 
 type Step = 'teller' | 'record' | 'process';
 const STEPS: Step[] = ['teller', 'record', 'process'];
-const FLOW = 'Sesle tarif';
 
 /** Failures that another try with the same recording cannot fix: record again instead. */
 const RECORD_AGAIN = new Set(['NO_SPEECH', 'NOT_A_RECIPE', 'NO_RECIPE_TEXT', 'AUDIO_TOO_LARGE', 'UNSUPPORTED_AUDIO']);
@@ -49,6 +49,8 @@ function leave() {
  */
 export default function VoiceRecipeScreen() {
   const client = useQueryClient();
+  const s = useStrings();
+  const t = s.voiceRecipe;
   // A recording takes minutes: say so first when today's voice recipe is already used.
   useLimitGate('voice_recipe');
   const rec = useVoiceRecorder();
@@ -95,7 +97,7 @@ export default function VoiceRecipeScreen() {
 
   const close = () => {
     if (inFlight) {
-      showToast({ title: 'Tarifin hazırlanıyor', message: 'Hazır olunca Tariflerim’de bulacaksın.' });
+      showToast(t.leftRunning);
       leave();
       return;
     }
@@ -103,7 +105,7 @@ export default function VoiceRecipeScreen() {
       leave();
       return;
     }
-    confirmAction('Kayıt silinsin mi?', 'Bu kayıttan henüz tarif hazırlanmadı. Çıkarsan kayıt kaybolur.', 'Sil ve çık', () => {
+    confirmAction(t.confirmDiscard.title, t.confirmDiscard.message, t.confirmDiscard.action, () => {
       rec.discard().finally(leave);
     });
   };
@@ -156,7 +158,7 @@ export default function VoiceRecipeScreen() {
   };
 
   const confirmRecordAgain = () =>
-    confirmAction('Yeniden kaydedilsin mi?', 'Bu kayıt silinir, tarifi baştan kaydedersin.', 'Yeniden kaydet', recordAgain);
+    confirmAction(t.confirmRecordAgain.title, t.confirmRecordAgain.message, t.confirmRecordAgain.action, recordAgain);
 
   // ---- sending ----
 
@@ -194,16 +196,16 @@ export default function VoiceRecipeScreen() {
     const structureState: StageState =
       job?.status === 'done' ? 'done' : !jobId || !heard ? 'todo' : jobFailed ? 'failed' : 'active';
     const stages: Stage[] = [
-      { label: 'Kayıt gönderiliyor', hint: 'Kaydın güvenle saklanıyor', state: uploadState },
-      { label: 'Ses yazıya dökülüyor', hint: 'Anlatılanlar kelime kelime yazılıyor', state: transcribeState },
-      { label: 'Tarif düzenleniyor', hint: 'Malzemeler, ölçüler ve adımlar ayıklanıyor', state: structureState },
+      { ...t.process.stages.upload, state: uploadState },
+      { ...t.process.stages.transcribe, state: transcribeState },
+      { ...t.process.stages.structure, state: structureState },
     ];
     // A failed retry call keeps the job's own failure in view underneath; its message comes first.
     const code = sendError instanceof ApiError ? sendError.code : jobFailed ? job?.error?.code : undefined;
     const error = sendError
       ? voiceErrorText(sendError)
       : jobFailed
-        ? { title: 'Bir sorun oldu', message: job?.error?.message || 'Tarif hazırlanırken bir sorun oldu. Kaydın duruyor, tekrar deneyebilirsin.' }
+        ? { title: t.errors.job.title, message: job?.error?.message || t.errors.job.message }
         : null;
     const fresh = code != null && RECORD_AGAIN.has(code);
 
@@ -211,26 +213,26 @@ export default function VoiceRecipeScreen() {
     if (error && fresh) {
       footer = (
         <>
-          <Button title="Yeniden kaydet" icon="mic-outline" onPress={recordAgain} />
-          <Button title="Kapat" variant="ghost" size="md" onPress={close} />
+          <Button title={t.recordAgain} icon="mic-outline" onPress={recordAgain} />
+          <Button title={s.common.actions.close} variant="ghost" size="md" onPress={close} />
         </>
       );
     } else if (error) {
       footer = (
         <>
-          <Button title="Tekrar dene" icon="refresh" loading={sending} onPress={send} />
-          <Button title="Kapat" variant="ghost" size="md" disabled={sending} onPress={close} />
+          <Button title={s.common.actions.retry} icon="refresh" loading={sending} onPress={send} />
+          <Button title={s.common.actions.close} variant="ghost" size="md" disabled={sending} onPress={close} />
         </>
       );
     } else if (inFlight) {
-      footer = <Button title="Arka planda devam etsin" variant="secondary" onPress={close} />;
+      footer = <Button title={t.keepInBackground} variant="secondary" onPress={close} />;
     } else {
-      footer = <Button title="Vazgeç" variant="ghost" size="md" onPress={close} />;
+      footer = <Button title={s.common.actions.cancel} variant="ghost" size="md" onPress={close} />;
     }
 
     return (
       <ProcessStep
-        flow={FLOW}
+        flow={t.flow}
         step={3}
         totalSteps={STEPS.length}
         teller={teller}
@@ -249,32 +251,32 @@ export default function VoiceRecipeScreen() {
 
   const heading =
     step === 'teller'
-      ? { title: 'Tarifi kim anlatıyor?', hint: 'Tarif sayfasında “Annem anlatıyor” gibi görünür. İstersen boş bırakabilirsin.' }
+      ? { title: t.teller.title, hint: t.teller.hint }
       : recording
-        ? { title: 'Kayıt hazır', hint: 'İstersen bir dinle. Tarif bu kayıttan hazırlanacak, ses de tarifinle saklanacak.' }
-        : { title: 'Tarifi anlatsın, sen kaydet', hint: 'Telefonu anlatan kişiye yakın tut. Yazıya dökmeyi biz yaparız.' };
+        ? { title: t.review.title, hint: t.review.hint }
+        : { title: t.record.title, hint: t.record.hint };
 
   const next =
     step === 'teller'
-      ? { label: 'Devam', onPress: () => go('record') }
+      ? { label: s.common.actions.next, onPress: () => go('record') }
       : recording
-        ? { label: 'Tarifi hazırla', onPress: prepare, icon: 'sparkles-outline' as const }
-        : { label: 'Bitir', onPress: finish, icon: null, disabled: rec.phase === 'idle' || rec.permission === 'blocked' };
+        ? { label: t.review.prepare, onPress: prepare, icon: 'sparkles-outline' as const }
+        : { label: t.record.finish, onPress: finish, icon: null, disabled: rec.phase === 'idle' || rec.permission === 'blocked' };
 
   const summary =
     step === 'teller'
       ? teller
         ? tellerTitle(teller)
-        : 'İkisi de isteğe bağlı'
+        : t.teller.optional
       : recording
-        ? `${lengthLabel(recording.durationSec)} kayıt`
+        ? t.review.summary(lengthLabel(recording.durationSec))
         : rec.phase === 'idle'
-          ? 'Kayda başlamak için mikrofona dokun'
-          : 'Anlatması bitince “Bitir”e dokun';
+          ? t.record.tapMic
+          : t.record.tapFinish;
 
   return (
     <WizardLayout
-      flow={FLOW}
+      flow={t.flow}
       title={heading.title}
       hint={heading.hint}
       step={index + 1}
@@ -290,8 +292,8 @@ export default function VoiceRecipeScreen() {
           preset={preset}
           custom={custom}
           title={title}
-          onPreset={(t) => {
-            setPreset(t);
+          onPreset={(name) => {
+            setPreset(name);
             setCustom('');
           }}
           onCustom={(name) => {
@@ -304,15 +306,15 @@ export default function VoiceRecipeScreen() {
         <Animated.View key={recording.uri} entering={FadeIn.duration(240)} style={styles.review}>
           <VoiceCard
             teller={teller}
-            subtitle={`Tarif sayfasında böyle duracak · ${lengthLabel(recording.durationSec)}`}
+            subtitle={t.review.cardSubtitle(lengthLabel(recording.durationSec))}
             durationSec={recording.durationSec}
             waveform={recording.waveform}
             load={async () => ({ source: { uri: recording.uri } })}
           />
           <Text variant="footnote" color="textSecondary">
-            Kayıt sadece senin tariflerinde durur; başkaları dinleyemez.
+            {t.review.private}
           </Text>
-          <Button title="Yeniden kaydet" icon="mic-outline" variant="ghost" size="md" onPress={confirmRecordAgain} style={styles.again} />
+          <Button title={t.recordAgain} icon="mic-outline" variant="ghost" size="md" onPress={confirmRecordAgain} style={styles.again} />
         </Animated.View>
       ) : (
         <RecordStep rec={rec} onToggle={toggleRecording} tooShort={tooShort} />

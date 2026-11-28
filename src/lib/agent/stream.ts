@@ -1,6 +1,7 @@
 import { fetch as expoFetch } from 'expo/fetch';
 import { Platform } from 'react-native';
 
+import { strings } from '@/i18n';
 import { API_BASE_URL, ApiError, authHeaders, notifyLimit, toCreator, toEntry } from '@/lib/api';
 import type { AdaptKind } from '@/lib/adapt';
 import type { AgentAction, AgentBlock, AgentChanged, AgentEvent, AgentHistoryTurn, AgentLink, AgentStep } from '@/lib/agent/types';
@@ -106,7 +107,7 @@ export function toAgentEvent(name: string, raw: string): AgentEvent | null {
     case 'done':
       return { type: 'done', ms: Number(d.ms ?? 0) };
     case 'error':
-      return { type: 'error', code: String(d.code ?? 'AGENT_ERROR'), message: String(d.message ?? 'Şu an cevap veremedim, tekrar dene.') };
+      return { type: 'error', code: String(d.code ?? 'AGENT_ERROR'), message: String(d.message ?? strings().agent.errors.noAnswer) };
   }
   return null;
 }
@@ -148,7 +149,7 @@ export async function streamAgent(messages: AgentHistoryTurn[], onEvent: (e: Age
       } catch {
         // not JSON
       }
-      const err = new ApiError(body?.error?.code ?? 'AGENT_ERROR', body?.error?.message ?? 'Asistan şu an cevap veremedi', res.status, body?.error?.details);
+      const err = new ApiError(body?.error?.code ?? 'AGENT_ERROR', body?.error?.message ?? strings().agent.errors.unavailable, res.status, body?.error?.details);
       notifyLimit(err); // today's questions are used up: the paywall opens
       throw err;
     }
@@ -173,10 +174,10 @@ export async function streamAgent(messages: AgentHistoryTurn[], onEvent: (e: Age
     }
     emit(`${decoder.decode()}\n\n`);
   } catch (e) {
-    if (signal.aborted) throw new ApiError('CANCELLED', 'Durduruldu');
-    if (idle) throw new ApiError('NETWORK_ERROR', 'Bağlantı koptu');
+    if (signal.aborted) throw new ApiError('CANCELLED', strings().agent.errors.stopped);
+    if (idle) throw new ApiError('NETWORK_ERROR', strings().agent.errors.connectionLost);
     if (e instanceof ApiError) throw e;
-    throw new ApiError('NETWORK_ERROR', `Sunucuya ulaşılamadı (${API_BASE_URL})`);
+    throw new ApiError('NETWORK_ERROR', strings().common.errors.unreachableShort(API_BASE_URL));
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);

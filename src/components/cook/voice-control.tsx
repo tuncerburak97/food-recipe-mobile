@@ -11,6 +11,7 @@ import { Radius, ScreenPadding, TouchSize } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useVoiceRecorder } from '@/hooks/use-voice-recorder';
 import { useVoiceSession } from '@/hooks/use-voice-session';
+import { useStrings, type Strings } from '@/i18n';
 import type { VoiceChip, VoiceFeedback, VoiceInput, VoiceSession, VoiceSheet as SheetKind, VoiceState } from '@/lib/voice/session';
 import type { Recipe } from '@/lib/types';
 
@@ -41,6 +42,7 @@ const OVERLAY_SHADOW = '0 2px 10px rgba(0,0,0,0.16)';
  */
 export function VoiceControl({ entryId, recipe, page, onGo, onComplete }: VoiceControlProps) {
   const insets = useSafeAreaInsets();
+  const s = useStrings();
   const { session, state } = useVoiceSession({ entryId, recipe, page, onGo, onComplete });
   const level = useSharedValue(0);
   const top = insets.top + 8;
@@ -55,7 +57,7 @@ export function VoiceControl({ entryId, recipe, page, onGo, onComplete }: VoiceC
         {state.on ? <StatusPill state={state} level={level} onPress={() => session.tap()} /> : null}
         <IconButton
           icon="mic-outline"
-          label={state.on ? 'Sesli komutları kapat' : 'Sesli komutları aç'}
+          label={state.on ? s.voice.turnOff : s.voice.turnOn}
           tone={state.on ? 'accent' : 'overlay'}
           size={CONTROL}
           busy={state.phase === 'starting'}
@@ -91,30 +93,31 @@ interface PillLook {
   tappable: boolean;
 }
 
-function pillLook({ phase, input, thinking }: VoiceState, chip: VoiceChip | null): PillLook {
+function pillLook({ phase, input, thinking }: VoiceState, chip: VoiceChip | null, t: Strings['voice']['pill']): PillLook {
   const tappable = phase === 'speaking' || phase === 'recording' || phase === 'waiting' || thinking;
   if (chip) return { label: chip.title, a11y: chip.title, lead: chip.icon, tappable };
-  if (thinking) return { label: 'Düşünüyorum', hint: 'Vazgeç', a11y: 'Asistan düşünüyor. Vazgeçmek için dokun.', lead: 'spinner', tappable: true };
+  if (thinking) return { ...t.thinking, lead: 'spinner', tappable: true };
   switch (phase) {
     case 'speaking':
-      return { label: 'Okuyorum', hint: 'Durdur', a11y: 'Sesli okuyor. Durdurmak için dokun.', lead: 'volume-high-outline', tappable: true };
+      return { ...t.speaking, lead: 'volume-high-outline', tappable: true };
     case 'listening':
-      return { label: 'Dinliyorum', a11y: 'Dinliyor', lead: 'level', tappable: false };
+      return { ...t.listening, lead: 'level', tappable: false };
     case 'recording':
-      return { label: 'Dinliyorum', hint: 'Bitir', a11y: 'Seni dinliyor. Bitirmek için dokun.', lead: 'level', tappable: true };
+      return { ...t.recording, lead: 'level', tappable: true };
     case 'waiting':
-      if (input === 'record') return { label: 'Dokun, konuş', a11y: 'Konuşmak için dokun', lead: 'mic-outline', tappable: true };
-      if (input === 'native') return { label: 'Dinle', a11y: 'Dinlemeyi yeniden başlat', lead: 'refresh-outline', tappable: true };
-      return { label: 'Tekrar oku', a11y: 'Adımı tekrar oku', lead: 'volume-medium-outline', tappable: true };
+      if (input === 'record') return { ...t.tapToTalk, lead: 'mic-outline', tappable: true };
+      if (input === 'native') return { ...t.listen, lead: 'refresh-outline', tappable: true };
+      return { ...t.readAgain, lead: 'volume-medium-outline', tappable: true };
     default:
-      return { label: 'Bir saniye', a11y: 'Hazırlanıyor', lead: 'spinner', tappable: false };
+      return { ...t.starting, lead: 'spinner', tappable: false };
   }
 }
 
 /** What voice is doing right now, in one quiet line. */
 function StatusPill({ state, level, onPress }: { state: VoiceState; level: SharedValue<number>; onPress: () => void }) {
   const { colors } = useTheme();
-  const look = pillLook(state, state.chip);
+  const s = useStrings();
+  const look = pillLook(state, state.chip, s.voice.pill);
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
       <Pressable
@@ -168,13 +171,14 @@ function Bar({ level, weight, color }: { level: SharedValue<number>; weight: num
 /** An answer worth reading: what was heard, then the answer. Tap to dismiss. */
 function FeedbackCard({ feedback, top, onClose }: { feedback: VoiceFeedback; top: number; onClose: () => void }) {
   const { colors } = useTheme();
+  const s = useStrings();
   return (
     <Animated.View key={feedback.id} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)} pointerEvents="box-none" style={[styles.feedbackWrap, { top }]}>
       <Pressable
         onPress={onClose}
         accessibilityRole="button"
-        accessibilityLabel={[feedback.heard ? `Duyduğum: ${feedback.heard}` : '', feedback.title, feedback.detail ?? ''].filter(Boolean).join('. ')}
-        accessibilityHint="Kapatır"
+        accessibilityLabel={[feedback.heard ? s.voice.feedback.heard(feedback.heard) : '', feedback.title, feedback.detail ?? ''].filter(Boolean).join('. ')}
+        accessibilityHint={s.voice.feedback.closeHint}
         accessibilityLiveRegion="polite"
         style={[styles.feedback, { backgroundColor: colors.ink, boxShadow: '0 10px 30px rgba(0,0,0,0.22)' }]}>
         <Icon name={feedback.icon} size={18} color={colors.onInk} style={styles.feedbackIcon} />
@@ -198,13 +202,6 @@ function FeedbackCard({ feedback, top, onClose }: { feedback: VoiceFeedback; top
   );
 }
 
-const EXAMPLES: { say: string; does: string }[] = [
-  { say: '“sonraki”, “önceki”, “tekrar”', does: 'Adımlar arasında gezer' },
-  { say: '“10 dakika kur”', does: 'Zamanlayıcıyı başlatır' },
-  { say: '“un ne kadardı?”', does: 'Miktarı tariften söyler' },
-  { say: 'Aklına gelen soru', does: 'Asistan kısaca cevaplar' },
-];
-
 /** Explains voice the first time, and the friendly "no permission" / "not on this phone" states. */
 function VoiceSheet({
   kind,
@@ -221,6 +218,8 @@ function VoiceSheet({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const t = s.voice.sheet;
   // Keep the last content while the sheet fades out.
   const [shown, setShown] = useState<SheetKind>(kind ?? 'intro');
   if (kind && kind !== shown) setShown(kind);
@@ -233,7 +232,7 @@ function VoiceSheet({
   return (
     <Modal visible={kind != null} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.modal}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Kapat" />
+        <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={s.common.actions.close} />
         <Animated.View
           entering={SlideInDown.duration(260)}
           accessibilityViewIsModal
@@ -242,15 +241,15 @@ function VoiceSheet({
             <>
               <View style={styles.sheetText}>
                 <Text variant="title2" accessibilityRole="header">
-                  Sesle pişir
+                  {t.intro.title}
                 </Text>
                 <Text variant="body" color="textSecondary">
-                  Elin hamurluyken: “sonraki”, “tekrar”, “10 dakika kur” ya da sorunu söyle.
+                  {t.intro.body}
                 </Text>
               </View>
               {input !== 'none' ? (
                 <View style={[styles.examples, { backgroundColor: colors.surfaceMuted }]}>
-                  {EXAMPLES.map((e, i) => (
+                  {t.intro.examples.map((e, i) => (
                     <View key={e.say} style={[styles.example, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                       <Text variant="headline" style={styles.flex}>
                         {e.say}
@@ -263,37 +262,33 @@ function VoiceSheet({
                 </View>
               ) : null}
               <Text variant="footnote" color="textSecondary">
-                {input === 'native'
-                  ? 'Her adımı sesli okur, sonra dinlerim; okurken dinlemem. Okumayı üstteki düğmeye dokunarak durdurabilirsin. Mikrofon yalnızca pişirme modunda ve bu özellik açıkken çalışır.'
-                  : input === 'record'
-                    ? 'Bu sürümde sürekli dinleme yok: konuşmadan önce üstteki “Dokun, konuş” düğmesine dokun. Mikrofon yalnızca sen dokununca açılır.'
-                    : 'Bu cihazda sesli komut yok; adımları sesli okurum.'}
+                {input === 'native' ? t.intro.noteListening : input === 'record' ? t.intro.noteTapToTalk : t.intro.noteReadOnly}
               </Text>
               <View style={styles.actions}>
-                <Button title={input === 'none' ? 'Sesli okumayı aç' : 'Sesli komutları aç'} icon="mic-outline" onPress={onEnable} />
-                <Button title="Şimdi değil" variant="ghost" size="md" onPress={onClose} />
+                <Button title={input === 'none' ? t.intro.enableReading : t.intro.enableVoice} icon="mic-outline" onPress={onEnable} />
+                <Button title={s.common.actions.notNow} variant="ghost" size="md" onPress={onClose} />
               </View>
             </>
           ) : shown === 'denied' ? (
             <>
               <View style={styles.sheetText}>
                 <Text variant="title2" accessibilityRole="header">
-                  Mikrofon izni kapalı
+                  {t.denied.title}
                 </Text>
                 <Text variant="body" color="textSecondary">
-                  {`Sesli komutlar için ${input === 'native' && Platform.OS === 'ios' ? 'mikrofon ve konuşma tanıma' : 'mikrofon'} izni gerekiyor. İzni Ayarlar’dan açabilirsin; bu arada adımları ekrandan takip edebilirsin.`}
+                  {t.denied.body(input === 'native' && Platform.OS === 'ios')}
                 </Text>
               </View>
               <View style={styles.actions}>
                 {canAskAgain ? (
                   <>
-                    <Button title="Tekrar dene" onPress={onEnable} />
-                    <Button title="Ayarları aç" variant="ghost" size="md" onPress={openSettings} />
+                    <Button title={s.common.actions.retry} onPress={onEnable} />
+                    <Button title={s.common.actions.openSettings} variant="ghost" size="md" onPress={openSettings} />
                   </>
                 ) : (
                   <>
-                    <Button title="Ayarları aç" trailingIcon="open-outline" onPress={openSettings} />
-                    <Button title="Vazgeç" variant="ghost" size="md" onPress={onClose} />
+                    <Button title={s.common.actions.openSettings} trailingIcon="open-outline" onPress={openSettings} />
+                    <Button title={s.common.actions.cancel} variant="ghost" size="md" onPress={onClose} />
                   </>
                 )}
               </View>
@@ -302,14 +297,14 @@ function VoiceSheet({
             <>
               <View style={styles.sheetText}>
                 <Text variant="title2" accessibilityRole="header">
-                  Bu cihazda sesli komut yok
+                  {t.unavailable.title}
                 </Text>
                 <Text variant="body" color="textSecondary">
-                  Bu cihazda konuşma tanıma ve sesli okuma bulunamadı. Adımları ekrandaki düğmelerle rahatça takip edebilirsin.
+                  {t.unavailable.body}
                 </Text>
               </View>
               <View style={styles.actions}>
-                <Button title="Tamam" variant="secondary" onPress={onClose} />
+                <Button title={s.common.actions.ok} variant="secondary" onPress={onClose} />
               </View>
             </>
           )}

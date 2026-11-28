@@ -7,6 +7,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Chip, ChipRow } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/hooks/use-theme';
+import { useStrings } from '@/i18n';
 import {
   adaptOptions,
   appliedKind,
@@ -33,6 +34,8 @@ const TOAST_MS = 7000;
  */
 export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean }) {
   const { colors } = useTheme();
+  const s = useStrings();
+  const t = s.assistant.adapt;
   const client = useQueryClient();
   const profile = useMe().data?.profile;
   const adapt = useAdaptRecipe();
@@ -60,15 +63,15 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(
         {
-          title: previous ? 'Önceki haline döndü' : 'Orijinal tarife dönüldü',
-          action: redo ? { label: 'Geri al', onPress: () => revert(entryId, redo) } : undefined,
+          title: previous ? t.backToPrevious : t.backToOriginal,
+          action: redo ? { label: s.common.actions.undo, onPress: () => revert(entryId, redo) } : undefined,
         },
         redo ? TOAST_MS : 3000,
       );
     } catch (e) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const { title, message } = describeError(e);
-      showToast({ title, message, action: { label: 'Tekrar dene', onPress: () => revert(entryId, previous, redo) } }, TOAST_MS);
+      showToast({ title, message, action: { label: s.common.actions.retry, onPress: () => revert(entryId, previous, redo) } }, TOAST_MS);
     } finally {
       if (mounted.current) setReverting(false);
     }
@@ -85,8 +88,8 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
       showToast(
         {
           title: res.note,
-          message: [moved ? 'Tariflerine kaydedildi' : null, res.changes[0]].filter(Boolean).join(' · ') || undefined,
-          action: { label: 'Geri al', onPress: () => revert(res.entry.id, previous) },
+          message: [moved ? t.saved : null, res.changes[0]].filter(Boolean).join(' · ') || undefined,
+          action: { label: s.common.actions.undo, onPress: () => revert(res.entry.id, previous) },
         },
         TOAST_MS,
       );
@@ -95,7 +98,7 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const err = describeAdaptError(e);
       showToast(
-        { title: err.title, message: err.message, action: err.retry ? { label: 'Tekrar dene', onPress: () => run(kind) } : undefined },
+        { title: err.title, message: err.message, action: err.retry ? { label: s.common.actions.retry, onPress: () => run(kind) } : undefined },
         TOAST_MS,
       );
     }
@@ -112,7 +115,7 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textTertiary" accessibilityRole="header">
-        {upperTr('Tek dokunuşla uyarla')}
+        {upperTr(t.heading)}
       </Text>
       <ChipRow>
         {options.map((o) => {
@@ -121,7 +124,7 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
           return (
             <Chip
               key={o.kind}
-              label={working ? 'Uyarlanıyor…' : o.label}
+              label={working ? t.working : o.label}
               icon={picked ? 'checkmark' : undefined}
               selected={picked}
               tone="sunken"
@@ -135,12 +138,12 @@ export function AdaptChips({ entry, mine }: { entry: RecipeEntry; mine: boolean 
         <View style={styles.status} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={colors.textSecondary} />
           <Text variant="footnote" color="textSecondary" style={styles.flex}>
-            Tarifin yeniden yazılıyor, birkaç saniye sürebilir.
+            {t.rewriting}
           </Text>
         </View>
       ) : replacesAssistantVersion ? (
         <Text variant="footnote" color="textTertiary">
-          Orijinal tarife uygulanır, şimdiki uyarlamanın yerini alır.
+          {t.replaces}
         </Text>
       ) : null}
     </View>

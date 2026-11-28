@@ -5,10 +5,12 @@ import { Avatar } from '@/components/ui/avatar';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Text } from '@/components/ui/text';
 import { ScreenPadding } from '@/constants/theme';
+import { useStrings } from '@/i18n';
 import type { Creator } from '@/lib/types';
 
 /** Instagram accounts with the most recipes as round photos; a tap opens the account's recipes. */
 export function CreatorRail({ creators }: { creators: Creator[] }) {
+  const s = useStrings();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.row}>
       {creators.map((c) => {
@@ -18,14 +20,14 @@ export function CreatorRail({ creators }: { creators: Creator[] }) {
             key={c.username}
             onPress={() => router.push(`/creator/${encodeURIComponent(c.username)}`)}
             accessibilityRole="button"
-            accessibilityLabel={`${name}, ${c.recipe_count} tarif`}
+            accessibilityLabel={s.home.creatorLabel(name, c.recipe_count)}
             style={styles.item}>
             <Avatar name={name} uri={c.avatar_url || undefined} size={60} />
             <Text variant="footnote" weight="600" numberOfLines={1} align="center" style={styles.name}>
               {c.username}
             </Text>
             <Text variant="caption" color="textTertiary" align="center">
-              {c.recipe_count} tarif
+              {s.common.words.recipes(c.recipe_count)}
             </Text>
           </PressableScale>
         );
