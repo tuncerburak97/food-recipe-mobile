@@ -287,6 +287,11 @@ export const api = {
     return toUser(await request<ApiUser>('/api/v1/me', { method: 'GET' }, 15_000));
   },
 
+  /** Saves the name the user goes by in the app. */
+  async saveName(name: string) {
+    return toUser(await request<ApiUser>('/api/v1/me', { method: 'PATCH', body: json({ display_name: name }) }, 15_000));
+  },
+
   /**
    * Sign in with Apple or Google. The identity is attached to this device's account, or, when it
    * already belongs to an account, this device moves to that account: then `token` is the new

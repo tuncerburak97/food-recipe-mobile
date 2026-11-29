@@ -106,7 +106,13 @@
           "supportedLocales": ["tr", "en"]
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.452203411282-rg45or0ibuhlar9j4ap3n2buk8ae71g8"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -116,7 +122,7 @@
       "eas": {
         "projectId": "952595f8-d6d5-43be-9226-63ed782933e1"
       },
-      "googleIosClientId": ""
+      "googleIosClientId": "452203411282-rg45or0ibuhlar9j4ap3n2buk8ae71g8.apps.googleusercontent.com"
     }
   }
 }

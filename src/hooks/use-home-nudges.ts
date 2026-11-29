@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { openOffer, sinceLastSheet, updateState, useNotificationPrefs, usePremium, welcomeIsQueued } from '@/lib/access';
 import { notifications } from '@/lib/alarm';
 import { useMe } from '@/lib/queries';
-import { notificationsAskStorage, tourStorage, updateOfferStorage } from '@/lib/token-storage';
+import { nameAskStorage, notificationsAskStorage, tourStorage, updateOfferStorage } from '@/lib/token-storage';
 import { wasSharedThisSession } from '@/store/pending-share';
 
 /** Home has to be in front this long before anything opens over it. */
@@ -15,17 +15,23 @@ const QUIET = 60_000;
 /** "Turn notifications on" is offered this often at most, this far apart. */
 const ASK_TIMES = 2;
 const ASK_AGAIN_AFTER = 14 * 24 * 3600_000;
+/** "What should we call you?" is asked this often at most, this far apart. */
+const NAME_TIMES = 2;
+const NAME_AGAIN_AFTER = 7 * 24 * 3600_000;
 
 // The offer opens once per run of the app, whatever the server says in the meantime.
 let offered = false;
-// So does "a new version is ready".
+// So does "a new version is ready", and "what should we call you?".
 let updateOffered = false;
+let nameAsked = false;
 
 /**
  * What Home opens by itself, one thing per visit and never over the welcome or a shared link:
  *
  * - "a new version is ready", when the store has a newer one than this build (the server says
  *   which), again every few days until the app is updated;
+ * - "what should we call you?", for somebody without a name (skipped in onboarding, or signed in
+ *   with an account that brought none), twice at most, a week apart;
  * - the offer, when the server says it is time (`access.moment`: somebody who became a regular);
  * - "turn notifications on", once the book holds a few recipes and the user has not decided yet.
  *
@@ -40,10 +46,11 @@ export function useHomeNudges() {
   const ask = Platform.OS !== 'web' && notifications() != null && askAfter > 0 && (me?.recipeCount ?? 0) >= askAfter && prefs != null && prefs.offers == null;
   const update = config.billing.update;
   const latest = updateState(update, Platform.OS)?.kind === 'offered' ? update.latest : '';
+  const needsName = !!me && me.onboarded && !me.name.trim();
 
   useFocusEffect(
     useCallback(() => {
-      if (!moment && !ask && !latest) return;
+      if (!moment && !ask && !latest && !needsName) return;
       let cancelled = false;
       const timer = setTimeout(async () => {
         if (cancelled || welcomeIsQueued() || wasSharedThisSession() || sinceLastSheet() < QUIET) return;
@@ -57,6 +64,16 @@ export function useHomeNudges() {
             updateOffered = true;
             updateOfferStorage.set(`${latest}:${Date.now()}`).catch(() => {});
             router.push('/update');
+            return;
+          }
+        }
+        if (needsName && !nameAsked) {
+          const [times, at] = ((await nameAskStorage.get().catch(() => null)) ?? '0:0').split(':').map(Number);
+          if (cancelled) return;
+          if (times < NAME_TIMES && Date.now() - at >= NAME_AGAIN_AFTER) {
+            nameAsked = true;
+            nameAskStorage.set(`${times + 1}:${Date.now()}`).catch(() => {});
+            router.push('/name');
             return;
           }
         }
@@ -77,6 +94,6 @@ export function useHomeNudges() {
       };
       // The offer's words stand for the offer: the object is new on every refetch.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [moment?.title, ask, latest, update.remind_days]),
+    }, [moment?.title, ask, latest, update.remind_days, needsName]),
   );
 }

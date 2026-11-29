@@ -47,6 +47,10 @@ type AnalyticsEvent =
   | 'notification_opened'
   | 'update_prompted'
   | 'update_opened'
+  | 'name_prompted'
+  | 'name_saved'
+  | 'name_skipped'
+  | 'apple_notice_shown'
   | 'recipe_shared'
   | 'shared_recipe_saved';
 

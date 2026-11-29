@@ -96,11 +96,12 @@ export default {
 
   name: {
     title: 'Mutfakta sana nasıl seslenelim?',
-    subtitle: 'Yapay Zeka Şefi seni adınla karşılasın. İstersen boş bırak.',
+    subtitle: 'Yapay Zeka Şefi seni adınla karşılasın, tariflerin de adınla görünsün.',
     label: 'Adın',
     placeholder: 'Örneğin Ayşe',
     help: 'Sonra Profil’den değiştirebilirsin.',
-    nextUnnamed: 'İsimsiz devam et',
+    /** The small way past the step; asking for a name may not be a must (App Store rule 5.1.1). */
+    skip: 'Şimdi değil',
   },
 
   dislikes: {

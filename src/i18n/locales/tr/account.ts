@@ -62,6 +62,12 @@ export default {
     merged: 'Bu telefondaki tariflerin hesabına taşındı.',
     kept: 'Defterin artık hesabında, kaybolmaz.',
     failedTitle: 'Giriş yapılamadı',
+    /** Before the first Apple sign-in, as Civar does: a request to share the email, never a must. */
+    appleNotice: {
+      title: 'Apple ile giriş',
+      text: 'Birazdan Apple, e-postanı paylaşmak ya da gizlemek arasında seçim yapmanı isteyecek. E-postanı paylaşmanı rica ediyoruz: hesabınla ilgili bir sorun olduğunda sana ulaşabilir, sana özel teklifleri haber verebiliriz. Gizlemeyi seçersen de giriş yaparsın.',
+      ok: 'Anladım, devam et',
+    },
     /** Under the buttons of the sign-in sheet; the privacy link follows it. */
     note: 'Bu telefondaki tariflerin, dolabın ve listelerin hesabına taşınır. Şifre istemeyiz.',
     /** The sheet's headline by why it opened; without a reason the server's texts are used. */
@@ -98,5 +104,16 @@ export default {
       offersLabel: 'Hatırlatmalar ve teklifler',
       offersHint: 'Arada bir tarif fikri ve sana özel teklifler.',
     },
+  },
+
+  /** "What should we call you?": after a sign-in that brought no name, and from Home for anyone without one. */
+  name: {
+    title: 'Sana nasıl seslenelim?',
+    text: 'Yapay Zeka Şefi seni adınla karşılasın, tariflerin de adınla görünsün.',
+    label: 'Adın',
+    placeholder: 'Örneğin Ayşe',
+    save: 'Kaydet',
+    later: 'Şimdi değil',
+    saved: (firstName: string) => `Memnun olduk ${firstName}`,
   },
 };
