@@ -81,6 +81,15 @@ export function useSaveProfile() {
   });
 }
 
+/** Saves only the user's name (the name sheet). */
+export function useSaveName() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.saveName(name),
+    onSuccess: (user) => client.setQueryData(['me'], user),
+  });
+}
+
 /** The user's background recipes. Polls every few seconds only while one is still being prepared. */
 export function useGenerations() {
   const { status } = useSession();

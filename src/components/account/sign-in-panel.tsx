@@ -44,7 +44,8 @@ export function SignInPanel({ reason, onClose, fill = false }: { reason?: string
         </View>
       ) : null}
 
-      <SignInButtons onDone={onClose} />
+      {/* On onboarding's first screen (fill) the name step comes next anyway. */}
+      <SignInButtons onDone={onClose} askName={!fill} />
 
       <Text variant="footnote" color="textTertiary" align="center">
         {t.signIn.note}

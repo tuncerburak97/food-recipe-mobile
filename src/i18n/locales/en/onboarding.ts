@@ -89,11 +89,11 @@ const en: typeof tr = {
 
   name: {
     title: 'What should we call you in the kitchen?',
-    subtitle: 'So AI Chef can greet you by name. Leave it blank if you like.',
+    subtitle: 'So AI Chef can greet you by name, and your recipes carry it too.',
     label: 'Your name',
     placeholder: 'For example, Alex',
     help: 'You can change it later in Profile.',
-    nextUnnamed: 'Continue without a name',
+    skip: 'Not now',
   },
 
   dislikes: {

@@ -53,6 +53,11 @@ const en: typeof tr = {
   },
 
   signIn: {
+    appleNotice: {
+      title: 'Sign in with Apple',
+      text: 'Apple will ask you to share or hide your email. We’d like you to share it: it lets us reach you if something is wrong with your account and tell you about offers made for you. If you choose to hide it, you can still sign in.',
+      ok: 'Got it, continue',
+    },
     apple: 'Sign in with Apple',
     google: 'Continue with Google',
     unavailable: 'Sign-in isn’t available in this version yet. Update the app and try again.',
@@ -93,6 +98,16 @@ const en: typeof tr = {
       offersLabel: 'Reminders and offers',
       offersHint: 'A recipe idea now and then, and offers just for you.',
     },
+  },
+
+  name: {
+    title: 'What should we call you?',
+    text: 'So AI Chef can greet you by name, and your recipes carry it too.',
+    label: 'Your name',
+    placeholder: 'For example, Alex',
+    save: 'Save',
+    later: 'Not now',
+    saved: (firstName) => `Nice to meet you, ${firstName}`,
   },
 };
 

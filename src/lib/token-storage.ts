@@ -39,3 +39,7 @@ export const signInNudgeStorage = secureValue('nudge.sign-in.v1');
 export const updateOfferStorage = secureValue('nudge.update.v1');
 /** How often and when "turn notifications on" was offered: "<times>:<ms timestamp>". */
 export const notificationsAskStorage = secureValue('nudge.notifications.v1');
+/** "What should we call you?" from Home: "<times>:<ms of the last time>". */
+export const nameAskStorage = secureValue('nudge.name.v1');
+/** "1" once the note before the first Apple sign-in was shown. */
+export const appleNoticeStorage = secureValue('notice.apple-email.v1');
