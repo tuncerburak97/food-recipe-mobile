@@ -43,7 +43,8 @@ function resolveBaseUrl(): string {
 export const API_BASE_URL = resolveBaseUrl();
 const API_KEY = process.env.EXPO_PUBLIC_API_KEY;
 
-const APP_VERSION = Constants.expoConfig?.version ?? '';
+/** This build's version ("1.3.0"); empty when the build does not say. */
+export const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 /** Bearer token of the signed-in user, set by the session provider. */
 let authToken: string | null = null;
