@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tarif Defteri",
     "slug": "food-recipe-ai-mobile",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon/icon.png",
     "scheme": "yemektarifi",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tuncer.food-recipe-ai-mobile",
-      "buildNumber": "14",
+      "buildNumber": "15",
       "icon": {
         "light": "./assets/icon/icon.png",
         "dark": "./assets/icon/icon-dark.png",
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.tuncerburak97.foodrecipeaimobile",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon/android-foreground.png",
         "monochromeImage": "./assets/icon/android-monochrome.png",
