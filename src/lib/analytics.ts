@@ -45,6 +45,8 @@ type AnalyticsEvent =
   | 'notifications_allowed'
   | 'notifications_declined'
   | 'notification_opened'
+  | 'update_prompted'
+  | 'update_opened'
   | 'recipe_shared'
   | 'shared_recipe_saved';
 

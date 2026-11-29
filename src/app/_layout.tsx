@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, router, SplashScreen, ThemeProvider } from 'ex
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { Fragment, useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { AccountEffects } from '@/components/account/account-effects';
 import { Button } from '@/components/ui/button';
@@ -13,8 +13,8 @@ import { GenerationWatcher, ToastHost } from '@/components/ui/toast-host';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { useTheme } from '@/hooks/use-theme';
 import { useLang, useStrings } from '@/i18n';
-import { openPaywall, useAppConfig } from '@/lib/access';
-import { identifyUser, useScreenTracking } from '@/lib/analytics';
+import { openPaywall, updateState, useAppConfig } from '@/lib/access';
+import { identifyUser, track, useScreenTracking } from '@/lib/analytics';
 import { usePushNotifications } from '@/lib/push';
 import { queryClient, useMe } from '@/lib/queries';
 import { AppearanceProvider } from '@/store/appearance';
@@ -128,6 +128,25 @@ function RootStack() {
     );
   }
 
+  // A version the server no longer lets in: the update screen and nothing else.
+  const update = updateState(billing.update, Platform.OS);
+  if (update?.kind === 'required') {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <EmptyState icon="cloud-download-outline" tone="accent" title={billing.update.required_title} message={billing.update.required_text}>
+          <Button
+            title={billing.update.cta}
+            icon="arrow-up-circle-outline"
+            onPress={() => {
+              track('update_opened', { kind: 'required' });
+              Linking.openURL(update.url).catch(() => {});
+            }}
+          />
+        </EmptyState>
+      </View>
+    );
+  }
+
   return (
     <>
       {status === 'ready' && <GenerationWatcher />}
@@ -163,6 +182,7 @@ function RootStack() {
           <Stack.Screen name="sign-in" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
           <Stack.Screen name="offer" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
           <Stack.Screen name="notifications-ask" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
+          <Stack.Screen name="update" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.surface } }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'onboarding'}>
           <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

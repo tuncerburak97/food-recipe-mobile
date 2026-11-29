@@ -48,6 +48,15 @@ const en: typeof tr = {
     steps: (n) => (n === 1 ? '1 step' : `${n} steps`),
   },
 
+  update: {
+    title: 'A new version is ready',
+    text: 'Tarif Defteri has been updated: new features and fixes are waiting for you.',
+    cta: 'Update',
+    later: 'Later',
+    requiredTitle: 'Update to continue',
+    requiredText: 'This version is no longer supported. Once you update, your recipe book and recipes are just as you left them.',
+  },
+
   category: {
     breakfast: 'Breakfast',
     soup: 'Soup',

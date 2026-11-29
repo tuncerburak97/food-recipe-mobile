@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { getLang, stringsFor, useLang, type Lang } from '@/i18n';
-import { ApiError, onLimitReached, request } from '@/lib/api';
+import { ApiError, APP_VERSION, onLimitReached, request } from '@/lib/api';
 import { useSession } from '@/store/session';
 
 // Premium, limits and every paywall text live on the server (recipe-backend internal/billing).
@@ -115,6 +115,26 @@ export interface DemoTexts {
   samples: string[];
 }
 
+/**
+ * How an app that is behind is told to update. `latest` is the newest version in the store: an
+ * older app offers the update in a sheet that can be closed, again every `remind_days`. `required`
+ * is the oldest version that may still be used: an older app shows the update screen and nothing
+ * else. Either is empty for "never".
+ */
+export interface UpdateConfig {
+  latest: string;
+  required: string;
+  remind_days: number;
+  title: string;
+  text: string;
+  cta: string;
+  later: string;
+  required_title: string;
+  required_text: string;
+  ios_url: string;
+  android_url: string;
+}
+
 export interface BillingConfig {
   /** Off: everything is free and no paywall is shown. */
   enabled: boolean;
@@ -134,6 +154,7 @@ export interface BillingConfig {
     ask_notifications_after_recipes: number;
   };
   notifications: NotificationTexts;
+  update: UpdateConfig;
   onboarding: { demo: DemoTexts; welcome: WelcomeTexts };
   account: { title: string; subtitle: string; reasons: string[]; sharing_needs_sign_in: boolean };
   legal: { terms_url: string; privacy_url: string };
@@ -260,6 +281,19 @@ function buildDefaultConfig(lang: Lang): AppConfig {
         offers_label: n.offersLabel,
         offers_hint: n.offersHint,
       },
+      update: {
+        latest: '',
+        required: '',
+        remind_days: 3,
+        title: s.common.update.title,
+        text: s.common.update.text,
+        cta: s.common.update.cta,
+        later: s.common.update.later,
+        required_title: s.common.update.requiredTitle,
+        required_text: s.common.update.requiredText,
+        ios_url: '',
+        android_url: '',
+      },
       onboarding: {
         demo: {
           enabled: true,
@@ -355,6 +389,7 @@ export const accessApi = {
         },
         nudges: { ...fallback.billing.nudges, ...b.nudges },
         notifications: { ...fallback.billing.notifications, ...b.notifications, points: b.notifications?.points ?? [] },
+        update: { ...fallback.billing.update, ...b.update },
         onboarding: {
           demo: { ...fallback.billing.onboarding.demo, ...b.onboarding?.demo, samples: b.onboarding?.demo?.samples ?? [] },
           // A server from before the welcome, or one that sent no pages: the app's own.
@@ -542,6 +577,31 @@ export function openOffer(placement: 'moment' | 'offer', head?: PlacementText) {
     pathname: '/offer',
     params: { placement, ...(head ? { title: head.title, subtitle: head.subtitle, eyebrow: head.eyebrow ?? '', icon: head.icon ?? '' } : {}) },
   });
+}
+
+/** Whether version a ("1.3.0") is older than b; a version that cannot be read is never older. */
+export function versionBefore(a: string, b: string): boolean {
+  const parse = (v: string) => {
+    const parts = v.trim().split(/[-+ ]/)[0].split('.').map(Number);
+    return parts.length >= 1 && parts.length <= 3 && parts.every((n) => Number.isInteger(n) && n >= 0) ? [parts[0], parts[1] ?? 0, parts[2] ?? 0] : null;
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+}
+
+/**
+ * What the server's update settings mean for this build: 'required' (too old to go on), 'offered'
+ * (a newer version is in the store) or null. Nothing without a store link to send people to.
+ */
+export function updateState(update: UpdateConfig, platform: string): { kind: 'required' | 'offered'; url: string } | null {
+  const url = platform === 'android' ? update.android_url : platform === 'ios' ? update.ios_url : '';
+  if (!url || !APP_VERSION) return null;
+  if (update.required && versionBefore(APP_VERSION, update.required)) return { kind: 'required', url };
+  if (update.latest && versionBefore(APP_VERSION, update.latest)) return { kind: 'offered', url };
+  return null;
 }
 
 /** What the user decided about reminders and offers as notifications. */

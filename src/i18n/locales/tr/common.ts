@@ -48,6 +48,16 @@ export default {
     steps: (n: number) => `${n} adım`,
   },
 
+  /** "Update the app": the app's own texts until the server's arrive (see `defaultConfig` in lib/access). */
+  update: {
+    title: 'Yeni sürüm hazır',
+    text: 'Tarif Defteri güncellendi: yeni özellikler ve düzeltmeler seni bekliyor.',
+    cta: 'Güncelle',
+    later: 'Sonra',
+    requiredTitle: 'Devam etmek için güncelle',
+    requiredText: 'Bu sürüm artık desteklenmiyor. Güncelleyince defterin ve tariflerin olduğu gibi gelir.',
+  },
+
   category: {
     breakfast: 'Kahvaltı',
     soup: 'Çorba',
